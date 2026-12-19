@@ -18,15 +18,35 @@ const iso = (v: unknown): string | null => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 function relevant(j: any, q: string) {
-  // Only use real job content and provider-supplied tags. Never use a
-  // synthetic fallback category to decide whether a listing is biomedical.
-  const hay = [j.title, j.description, j.category, ...(j.tags || [])].join(" ").toLowerCase();
-  if (!BIO_KEYS.some(k => hay.includes(k))) return false;
+  const title = String(j.title || "").toLowerCase();
+  const description = String(j.description || "").toLowerCase();
+  const category = String(j.category || "").toLowerCase();
+  const tags = (j.tags || []).join(" ").toLowerCase();
+  const hay = [title, description, category, tags].join(" ");
 
-  // "biomedical" is the default portal search, meaning all biomedical roles.
-  // A different user-entered keyword narrows those relevant roles further.
+  // Accept clearly biomedical/clinical equipment job titles directly.
+  // A company or job description merely mentioning medical devices is not enough.
+  const directRoleTitle =
+    /\\b(biomedical|biomed|clinical)\\s+(engineer|technician|technologist)\\b/.test(title) ||
+    /\\bbiomedical equipment\\s+(engineer|technician|technologist)\\b/.test(title) ||
+    /\\bmedical equipment\\s+(engineer|technician|technologist|service engineer)\\b/.test(title) ||
+    /\\bdialysis\\s+(engineer|technician|technologist)\\b/.test(title) ||
+    /\\b(radiology|imaging|ultrasound|x[- ]?ray|laboratory|lab)\\s+(equipment\\s+)?(service\\s+)?(engineer|technician|technologist)\\b/.test(title) ||
+    /\\bmedical device\\s+(service\\s+)?(engineer|technician|technologist)\\b/.test(title);
+
+  // Generic field-service roles qualify only when the job itself names
+  // specific hospital/diagnostic equipment, not just a medtech employer.
+  const serviceRoleTitle =
+    /\\b(field service|service|maintenance|repair|installation)\\s+(engineer|technician|specialist)\\b/.test(title) ||
+    /\\b(engineer|technician)\\s+(service|maintenance)\\b/.test(title);
+  const specificEquipment =
+    /\\b(patient monitor|ventilator|defibrillator|electrocardiograph|\\becg\\b|ultrasound scanner|x[- ]?ray system|ct scanner|mri scanner|dialysis machine|anaesthesia machine|anesthesia machine|hematology analyzer|haematology analyzer|chemistry analyzer|blood gas analyzer|laboratory analyzer|lab analyzer|medical imaging equipment|hospital equipment)\\b/.test(description);
+
+  if (!directRoleTitle && !(serviceRoleTitle && specificEquipment)) return false;
+
+  // "biomedical" is the default portal search. Other terms narrow valid roles.
   const query = q.trim().toLowerCase();
-  const words = query && query !== "biomedical" ? query.split(/\s+/).filter(Boolean) : [];
+  const words = query && query !== "biomedical" ? query.split(/\\s+/).filter(Boolean) : [];
   return words.every(word => hay.includes(word));
 }
 function normaliseJobicy(j: any) {
