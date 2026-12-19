@@ -282,7 +282,52 @@
   });
   const note=document.querySelector(".notice");if(note)note.textContent="Published database listings. Check employer and vacancy details before applying.";
  }
+ function bindNavigationAndAccountUI(){
+  const modal=document.getElementById("modal");
+  const title=document.getElementById("modalTitle");
+  const desc=document.getElementById("modalDesc");
+  const submit=document.getElementById("accountSubmit");
+  const message=document.getElementById("accountMsg");
+
+  // Bind Login/Register independently of Supabase so the controls always respond.
+  document.querySelectorAll("[data-open]").forEach(button=>{
+   button.addEventListener("click",event=>{
+    event.preventDefault();
+    const registering=button.dataset.open==="register";
+    if(title)title.textContent=registering?"Create your account":"Welcome back";
+    if(desc)desc.textContent=registering?"Register with your email address and create a password.":"Sign in to manage your career profile.";
+    if(submit)submit.textContent=registering?"Register":"Login";
+    if(message)message.textContent=registering?"Use a valid email address and a password of at least 6 characters.":"Enter your registered email address and password.";
+    if(modal)modal.classList.add("show");
+   });
+  });
+
+  const close=document.getElementById("closeModal");
+  if(close)close.addEventListener("click",()=>modal&&modal.classList.remove("show"));
+  if(modal)modal.addEventListener("click",event=>{
+   if(event.target===modal)modal.classList.remove("show");
+  });
+  document.addEventListener("keydown",event=>{
+   if(event.key==="Escape"&&modal)modal.classList.remove("show");
+  });
+
+  const menu=document.getElementById("menuToggle");
+  const nav=document.getElementById("mainNav");
+  if(menu&&nav){
+   menu.setAttribute("aria-expanded","false");
+   menu.addEventListener("click",event=>{
+    event.preventDefault();
+    const isOpen=nav.classList.toggle("open");
+    menu.setAttribute("aria-expanded",String(isOpen));
+   });
+   nav.querySelectorAll("a").forEach(link=>link.addEventListener("click",()=>{
+    nav.classList.remove("open");
+    menu.setAttribute("aria-expanded","false");
+   }));
+  }
+ }
  function start(){
+  bindNavigationAndAccountUI();
   if(!configured||!window.supabase){console.info("CareerHub preview mode: configure supabase-config.js to enable account and database features.");return;}
   client=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);addFields();ensureProfileUI();
   const form=document.getElementById("accountForm");if(form)form.addEventListener("submit",accountSubmit,true);
