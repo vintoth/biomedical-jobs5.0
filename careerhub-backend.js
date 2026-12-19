@@ -36,7 +36,12 @@
   @media(max-width:650px){#careerhubProfile form{grid-template-columns:1fr}#careerhubProfile .wide{grid-column:auto}}
   </style>
   <div class="profile-card"><div class="section-head"><div><span class="flame">✚</span><h2>My Profile</h2></div><button type="button" id="careerhubBack" class="btn outline">Back to Home</button></div>
-  <p>Register and login with email and password only. Add your career information here whenever you are ready.</p>
+  <p>Upload your existing resume first. CareerHub will read the PDF and suggest profile details; review and correct them before saving.</p>
+  <div class="profile-card" id="careerhubResumeFirst"><h3>1. Upload Resume & Auto-Fill Profile</h3>
+   <p>PDF only · Maximum 5 MB. Your CV is stored privately. Auto-filled details are suggestions, so please verify accuracy.</p>
+   <div class="profile-actions"><input type="file" id="careerhubProfileCV" accept="application/pdf"><button type="button" id="careerhubUploadProfileCV" class="btn primary">Upload Resume & Auto-Fill Details</button><button type="button" id="careerhubViewCV" class="btn outline" style="display:none">View Current Resume</button></div>
+   <p id="careerhubResumeStatus" class="profile-status" aria-live="polite"></p>
+  </div>
   <div class="avatar-row"><img id="careerhubAvatarPreview" class="avatar" alt="Profile photo"><div><b>Profile Photo</b><p>JPG, PNG or WebP · Maximum 2 MB</p><input type="file" id="careerhubAvatarFile" accept="image/jpeg,image/png,image/webp"><button type="button" id="careerhubUploadAvatar" class="btn outline">Upload Photo</button></div></div>
   </div>
   <div class="profile-card"><h3>1. Personal Details</h3><form id="careerhubProfileForm">
@@ -53,8 +58,15 @@
   <div class="profile-card"><h3>4. Workshops & Training</h3><p>Add workshop or training details, one per line.</p><textarea id="careerhubWorkshops" placeholder="Patient Monitor Maintenance Workshop | 2025 | ABC Institute"></textarea></div>
   <div class="profile-card"><h3>5. Certifications</h3><p>Add certificate name, issuing organisation and year, one per line.</p><textarea id="careerhubCertifications" placeholder="Medical Equipment Safety | ABC Institute | 2025"></textarea></div>
   <div class="profile-card"><h3>6. Technical Skills</h3><p>Separate skills with commas.</p><textarea id="careerhubSkills" placeholder="ECG, Patient Monitor, Ventilator, Defibrillator, Calibration, Troubleshooting, PCB servicing"></textarea></div>
-  <div class="profile-card"><h3>7. Job Preferences & CV</h3><form><label class="wide">Preferred Job Countries<textarea id="careerhubPreferredCountries" placeholder="Uganda, UAE, Saudi Arabia, India..."></textarea></label></form>
-   <div class="profile-actions"><label>Upload / Replace CV (PDF, max 5 MB)<input type="file" id="careerhubProfileCV" accept="application/pdf"></label><button type="button" id="careerhubUploadProfileCV" class="btn outline">Upload CV</button><button type="button" id="careerhubViewCV" class="btn outline" style="display:none">View Current CV</button><button type="button" id="careerhubSaveProfile" class="btn primary">Save All Profile Details</button></div>
+  <div class="profile-card"><h3>8. Job Preferences</h3><form><label class="wide">Preferred Job Countries<textarea id="careerhubPreferredCountries" placeholder="Uganda, UAE, Saudi Arabia, India..."></textarea></label></form>
+   <div class="profile-actions"><button type="button" id="careerhubSaveProfile" class="btn primary">Save All Profile Details</button></div>
+  </div>
+  <div class="profile-card" id="careerhubAtsBuilder"><h3>9. ATS Resume Score & Professional Resume Builder</h3>
+   <p>Get an estimated ATS-readiness score from your profile. Add a target job description for a more relevant keyword-match estimate. No score can guarantee selection.</p>
+   <label>Target job description (optional)<textarea id="careerhubTargetJob" placeholder="Paste the Biomedical Engineer job description here to check relevant skills and keywords..."></textarea></label>
+   <div class="profile-actions"><button type="button" id="careerhubCheckATS" class="btn outline">Check ATS Score</button><button type="button" id="careerhubBuildResume" class="btn primary">Build Professional Resume</button></div>
+   <div id="careerhubAtsResult" class="profile-status" aria-live="polite"></div>
+   <div id="careerhubResumePreview" style="margin-top:16px"></div>
   </div><p id="careerhubProfileStatus" class="profile-status" aria-live="polite"></p>`;
   document.querySelector("footer").before(section);
   document.getElementById("careerhubBack").addEventListener("click",()=>{section.style.display="none";document.querySelector("main").style.display="";});
@@ -62,6 +74,8 @@
   document.getElementById("careerhubUploadProfileCV").addEventListener("click",uploadProfileCV);
   document.getElementById("careerhubViewCV").addEventListener("click",viewCV);
   document.getElementById("careerhubUploadAvatar").addEventListener("click",uploadAvatar);
+  document.getElementById("careerhubCheckATS").addEventListener("click",checkATS);
+  document.getElementById("careerhubBuildResume").addEventListener("click",buildProfessionalResume);
  }
  function profileStatus(s){const el=document.getElementById("careerhubProfileStatus");if(el)el.textContent=s;}
  async function openProfile(){
@@ -113,17 +127,98 @@
    profileStatus("Profile photo uploaded successfully.");showNotice("Profile photo uploaded successfully.");
   }catch(e){profileStatus(e.message||"Photo upload failed.");}
  }
+ async function loadPdfJs(){
+  if(window.pdfjsLib)return window.pdfjsLib;
+  await new Promise((resolve,reject)=>{
+   const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s.onload=resolve;s.onerror=()=>reject(new Error("Could not load the PDF reader. Check your internet connection and try again."));document.head.appendChild(s);
+  });
+  if(!window.pdfjsLib)throw new Error("PDF reader could not start.");
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  return window.pdfjsLib;
+ }
+ async function extractResumeText(file){
+  const pdfjs=await loadPdfJs(),bytes=await file.arrayBuffer(),pdf=await pdfjs.getDocument({data:bytes}).promise;
+  let textParts=[];
+  for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent();textParts.push(content.items.map(x=>x.str).join(" "));}
+  return textParts.join("\n").replace(/[ \t]+/g," ").trim();
+ }
+ function fillIfBlank(form,key,value){
+  const el=form.elements[key];if(el&&value&&!el.value.trim())el.value=value.trim();
+ }
+ function autoFillFromResume(raw){
+  const t=raw.replace(/\r/g,"\n"),form=document.getElementById("careerhubProfileForm");
+  const email=(t.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)||[])[0];
+  const phone=(t.match(/(?:\+?\d[\d ()-]{7,}\d)/)||[])[0];
+  const linkedin=(t.match(/https?:\/\/(?:www\.)?linkedin\.com\/[\w\-/%?=.&]+/i)||[])[0];
+  const lines=t.split(/\n|\s{2,}/).map(x=>x.trim()).filter(Boolean);
+  const nameLine=lines.slice(0,8).find(x=>/^[A-Za-z][A-Za-z .'-]{3,48}$/.test(x)&&!/(resume|curriculum|vitae|biomedical|engineer|profile)/i.test(x));
+  fillIfBlank(form,"full_name",nameLine);
+  fillIfBlank(form,"phone",phone);
+  fillIfBlank(form,"linkedin_url",linkedin);
+  const degree=(t.match(/\b(Ph\.?D\.?|M\.?Sc\.?|B\.?Sc\.?|B\.?E\.?|B\.?Tech\.?|M\.?Tech\.?|Diploma(?:\s+in\s+[A-Za-z ]{2,35})?)\b[^\n]{0,90}/i)||[])[0];
+  fillIfBlank(form,"qualification",degree);
+  const year=(t.match(/\b(19[89]\d|20[0-3]\d)\b/)||[])[0];
+  fillIfBlank(form,"graduation_year",year);
+  const skillsSection=(t.match(/(?:technical\s+skills|key\s+skills|skills)[:\s]+([\s\S]{0,700})/i)||[])[1];
+  if(skillsSection&&!document.getElementById("careerhubSkills").value.trim())document.getElementById("careerhubSkills").value=skillsSection.split(/\n(?=[A-Z][A-Za-z ]{2,30}:)/)[0].slice(0,650).replace(/[•▪●]/g,",").trim();
+  const expSection=(t.match(/(?:work\s+experience|professional\s+experience|employment\s+history)[:\s]+([\s\S]{0,1800}?)(?=\n\s*(?:education|academic|skills|certifications|training)\b|$)/i)||[])[1];
+  if(expSection&&!document.getElementById("careerhubWorkExperience").value.trim())document.getElementById("careerhubWorkExperience").value=expSection.slice(0,1600).trim();
+  const eduSection=(t.match(/(?:education|academic\s+qualification)[:\s]+([\s\S]{0,900}?)(?=\n\s*(?:skills|experience|certifications|projects)\b|$)/i)||[])[1];
+  if(eduSection&&!form.elements.institution.value.trim()){const inst=eduSection.split("\n").map(x=>x.trim()).find(x=>x.length>5&&x.length<120);fillIfBlank(form,"institution",inst);}
+  const certSection=(t.match(/(?:certifications|certificates)[:\s]+([\s\S]{0,800}?)(?=\n\s*(?:skills|experience|education|projects)\b|$)/i)||[])[1];
+  if(certSection&&!document.getElementById("careerhubCertifications").value.trim())document.getElementById("careerhubCertifications").value=certSection.trim().slice(0,750);
+  return {email,characters:raw.length};
+ }
  async function uploadProfileCV(){
+  const status=document.getElementById("careerhubResumeStatus");
   try{
    const file=document.getElementById("careerhubProfileCV").files[0];
-   if(!file||file.type!=="application/pdf"||file.size>5242880)throw new Error("Choose a PDF CV smaller than 5 MB.");
+   if(!file||file.type!=="application/pdf"||file.size>5242880)throw new Error("Choose a text-based PDF resume smaller than 5 MB.");
+   status.textContent="Reading your resume and suggesting profile details...";
+   const raw=await extractResumeText(file);
+   if(raw.length<80)throw new Error("No readable text found. This may be a scanned PDF; please use a text-based PDF or type the details manually.");
+   const extracted=autoFillFromResume(raw);
    const path=user.id+"/cv-"+Date.now()+".pdf";
    const up=await client.storage.from("candidate-cvs").upload(path,file,{contentType:"application/pdf"});
    if(up.error)throw up.error;
    const saved=await client.from("profiles").update({cv_path:path}).eq("id",user.id);
    if(saved.error)throw saved.error;
-   window.careerhubCvPath=path;document.getElementById("careerhubViewCV").style.display="inline-block";profileStatus("CV uploaded privately.");showNotice("CV uploaded successfully.");
-  }catch(e){profileStatus(e.message||"CV upload failed.");}
+   window.careerhubCvPath=path;document.getElementById("careerhubViewCV").style.display="inline-block";
+   status.textContent="Resume uploaded. We filled the profile fields we could identify. Please review every field and complete anything missing, then click Save All Profile Details.";
+   showNotice("Resume uploaded and profile suggestions filled. Please review and save.");
+   profileStatus("Resume attached. Review the auto-filled fields before saving.");
+   window.careerhubResumeText=raw;
+  }catch(e){status.textContent=e.message||"Resume upload or reading failed.";}
+ }
+ function profileData(){
+  const f=document.getElementById("careerhubProfileForm");
+  const get=k=>f.elements[k]?f.elements[k].value.trim():"";
+  return {name:get("full_name"),phone:get("phone"),country:get("country"),city:get("city"),address:get("address"),headline:get("headline"),qualification:get("qualification"),institution:get("institution"),graduation:get("graduation_year"),experience:get("experience_years"),employer:get("current_employer"),linkedin:get("linkedin_url"),work:document.getElementById("careerhubWorkExperience").value.trim(),internship:document.getElementById("careerhubInternships").value.trim(),workshops:document.getElementById("careerhubWorkshops").value.trim(),certifications:document.getElementById("careerhubCertifications").value.trim(),skills:document.getElementById("careerhubSkills").value.trim(),countries:document.getElementById("careerhubPreferredCountries").value.trim()};
+ }
+ function checkATS(){
+  const d=profileData(),jd=document.getElementById("careerhubTargetJob").value.toLowerCase();
+  const checks=[["Full name",!!d.name,5],["Contact number",!!d.phone,5],["Professional headline",!!d.headline,8],["Qualification",!!d.qualification,10],["Education institution",!!d.institution,5],["Graduation year",!!d.graduation,3],["Work experience",!!d.work,15],["Technical skills",!!d.skills,15],["Certifications / training",!!(d.certifications||d.workshops),7],["Internship details",!!d.internship,5],["LinkedIn URL",!!d.linkedin,4],["Location",!!(d.city||d.country),5],["CV attached",!!window.careerhubCvPath,8],["Target job description",!!jd,5]];
+  let score=checks.reduce((n,x)=>n+(x[1]?x[2]:0),0);
+  const missing=checks.filter(x=>!x[1]).map(x=>x[0]);
+  let matched=[],missingKeywords=[];
+  if(jd){
+   const skills=d.skills.toLowerCase().split(/[,;\n|]+/).map(x=>x.trim()).filter(x=>x.length>2);
+   matched=skills.filter(x=>jd.includes(x));const words=[...new Set((jd.match(/[a-z][a-z+#.-]{3,}/g)||[]).filter(x=>!["with","that","this","from","will","your","have","work","years","required","experience","candidate","should","about","their","team","role"].includes(x)))];
+   const profileText=[d.headline,d.qualification,d.work,d.skills,d.certifications,d.internship].join(" ").toLowerCase();
+   missingKeywords=words.filter(x=>!profileText.includes(x)).slice(0,12);
+   if(skills.length)score=Math.min(100,Math.round(score*0.85+Math.min(100,matched.length/Math.max(1,skills.length)*100)*0.15));
+  }
+  const el=document.getElementById("careerhubAtsResult");
+  el.innerHTML="<b>Estimated ATS readiness: "+score+"/100</b><p>"+(score>=85?"Strong profile structure. Tailor it to each job before applying.": "Improve the missing sections below to strengthen your resume.")+"</p>"+(missing.length?"<p><b>Complete these details:</b> "+esc(missing.join(", "))+"</p>":"<p>All main profile sections are filled.</p>")+(jd?"<p><b>Skills matching job description:</b> "+(matched.length?esc(matched.join(", ")):"No exact matches detected")+"</p>"+(missingKeywords.length?"<p><b>Review these job-description keywords and add only those that honestly match your experience:</b> "+esc(missingKeywords.join(", "))+"</p>":""):"<p>Add a target job description to include keyword matching in this estimate.</p>")+"<small>Estimate only; actual ATS results vary by employer software, job description and document parsing. Never add skills or experience you do not have.</small>";
+ }
+ function buildProfessionalResume(){
+  const d=profileData(),el=document.getElementById("careerhubResumePreview");
+  if(!d.name&&!d.qualification&&!d.work&&!d.skills){el.textContent="Please complete your profile details first.";return;}
+  const section=(title,body)=>body?'<section><h2>'+title+'</h2><p>'+esc(body).replace(/\n/g,"<br>")+'</p></section>':"";
+  const contact=[d.phone,[d.city,d.country].filter(Boolean).join(", "),d.linkedin].filter(Boolean).join(" | ");
+  const html='<!doctype html><html><head><meta charset="utf-8"><title>'+esc(d.name||"Professional Resume")+'</title><style>body{font:11pt Arial,sans-serif;color:#222;max-width:800px;margin:35px auto;line-height:1.45}h1{font-size:24pt;margin:0;color:#17365d}h2{font-size:12pt;color:#17365d;border-bottom:1px solid #789;padding-bottom:4px;margin:18px 0 6px}p{margin:4px 0;white-space:normal}.headline{font-size:13pt;font-weight:bold;margin:4px 0}.contact{color:#444;font-size:9.5pt}section{break-inside:avoid}@media print{body{margin:16mm}}</style></head><body><h1>'+esc(d.name||"Candidate Name")+'</h1><div class="headline">'+esc(d.headline||"")+'</div><p class="contact">'+esc(contact)+'</p>'+section("PROFESSIONAL SUMMARY",d.qualification+(d.experience?" | "+d.experience+" years of experience":"")+(d.employer?" | "+d.employer:""))+section("WORK EXPERIENCE",d.work)+section("EDUCATION",d.qualification+(d.institution?" | "+d.institution:"")+(d.graduation?" | "+d.graduation:""))+section("TECHNICAL SKILLS",d.skills)+section("INTERNSHIP EXPERIENCE",d.internship)+section("CERTIFICATIONS",d.certifications)+section("WORKSHOPS & TRAINING",d.workshops)+'</body></html>';
+  el.innerHTML='<p><b>Resume preview is ready.</b> Use the button to open a print-ready version, then choose Save as PDF.</p><button type="button" class="btn primary" id="careerhubPrintResume">Open / Download Resume PDF</button>';
+  document.getElementById("careerhubPrintResume").onclick=()=>{const w=window.open("","_blank");if(!w){alert("Please allow pop-ups to open your resume.");return;}w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),400);};
  }
  async function viewCV(){
   if(!window.careerhubCvPath)return;
