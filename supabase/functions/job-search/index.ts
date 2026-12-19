@@ -18,9 +18,16 @@ const iso = (v: unknown): string | null => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 function relevant(j: any, q: string) {
-  const hay = [j.title, j.company_name, j.description, j.category, j.location, ...(j.tags || [])].join(" ").toLowerCase();
-  if (q && !q.toLowerCase().split(/\s+/).every(w => hay.includes(w))) return false;
-  return BIO_KEYS.some(k => hay.includes(k)) || (!!q && hay.includes(q.toLowerCase()));
+  // Only use real job content and provider-supplied tags. Never use a
+  // synthetic fallback category to decide whether a listing is biomedical.
+  const hay = [j.title, j.description, j.category, ...(j.tags || [])].join(" ").toLowerCase();
+  if (!BIO_KEYS.some(k => hay.includes(k))) return false;
+
+  // "biomedical" is the default portal search, meaning all biomedical roles.
+  // A different user-entered keyword narrows those relevant roles further.
+  const query = q.trim().toLowerCase();
+  const words = query && query !== "biomedical" ? query.split(/\s+/).filter(Boolean) : [];
+  return words.every(word => hay.includes(word));
 }
 function normaliseJobicy(j: any) {
   const title = text(j.jobTitle ?? j.title);
@@ -32,7 +39,7 @@ function normaliseJobicy(j: any) {
   return {
     title, company_name: company, description: text(j.jobDescription ?? j.jobExcerpt ?? j.description),
     country: location, city: null, employment_type: text(j.jobType ?? j.type) || "Full-time",
-    category: text(j.jobIndustry ?? j.industry) || "Biomedical / Healthcare",
+    category: text(j.jobIndustry ?? j.industry),
     source_name: "Jobicy", source_job_id: id, source_url: String(url), application_url: String(url),
     published_at: iso(j.pubDate ?? j.publishedAt ?? j.published_at),
     expires_at: iso(j.expiryDate ?? j.expiry_date), verified: false, status: "published",
@@ -45,7 +52,7 @@ function normaliseArbeitnow(j: any) {
   return {
     title, company_name: company, description: text(j.description),
     country: location, city: null, employment_type: text((j.job_types || []).join(", ")) || "Full-time",
-    category: text((j.tags || []).join(", ")) || "Biomedical / Healthcare",
+    category: text((j.tags || []).join(", ")),
     source_name: "Arbeitnow", source_job_id: String(j.slug ?? url), source_url: String(url), application_url: String(url),
     published_at: iso(j.created_at), expires_at: null, verified: false, status: "published",
   };
