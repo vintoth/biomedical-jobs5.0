@@ -86,9 +86,148 @@ async function getJson(url: string) {
   if (!r.ok) throw new Error(`Upstream returned HTTP ${r.status}`);
   return await r.json();
 }
+
+// Employer career pages with public, directly published vacancies.
+// We retain the employer's own page/application URL and never mark these jobs verified.
+const htmlText = (v: string) => text(v
+  .replace(/&amp;/gi, "&").replace(/&nbsp;/gi, " ").replace(/&quot;/gi, '"')
+  .replace(/&#39;|&#x27;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">"));
+const absoluteLink = (href: string | undefined, base: string, fallback: string) => {
+  if (!href) return fallback;
+  try { const u = new URL(href, base); return /^https?:$/.test(u.protocol) ? u.toString() : fallback; }
+  catch { return fallback; }
+};
+const parsePosted = (v: string): string | null => {
+  const d = Date.parse(v);
+  return Number.isNaN(d) ? null : new Date(d).toISOString();
+};
+async function getCareerHtml(url: string) {
+  const r = await fetch(url, {
+    headers: { "Accept": "text/html", "User-Agent": "BioMedCareerHub/1.0 (public employer vacancy discovery)" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return await r.text();
+}
+function normaliseEmployerJob(input: {
+  title: string; company: string; description: string; country: string; city?: string;
+  source: string; id: string; sourceUrl: string; applyUrl?: string; published?: string | null;
+}) {
+  return {
+    title: text(input.title), company_name: text(input.company), description: text(input.description),
+    country: text(input.country), city: text(input.city || "") || null,
+    employment_type: "Full-time", category: "Biomedical Engineering / Medical Equipment",
+    source_name: input.source, source_job_id: input.id,
+    source_url: input.sourceUrl, application_url: input.applyUrl || input.sourceUrl,
+    published_at: input.published || null, expires_at: null, verified: false, status: "published",
+  };
+}
+async function collectEmployerCareerPages() {
+  const jobs: any[] = [], errors: string[] = [];
+  // TBS India publishes dated vacancies and job codes on its own careers page.
+  const tbsUrl = "https://www.tbs-india.com/job-lists.php";
+  try {
+    const html = await getCareerHtml(tbsUrl);
+    const blocks = [...html.matchAll(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>\\s*<ul\\b[^>]*>([\\s\\S]*?)<\\/ul>/gi)];
+    for (const block of blocks) {
+      const title = htmlText(block[1]);
+      const list = block[2];
+      const fields = [...list.matchAll(/<li\\b[^>]*>([\\s\\S]*?)<\\/li>/gi)].map(m => htmlText(m[1]));
+      const field = (label: string) => fields.find(v => v.toLowerCase().startsWith(label.toLowerCase()))?.replace(new RegExp("^"+label+"\\s*:?\\s*", "i"), "") || "";
+      const code = field("Job Code");
+      const qualification = field("Academic Qualification");
+      const description = field("Description");
+      const location = field("Location");
+      const posted = parsePosted(field("Posted Date"));
+      const evidence = [title, qualification, description, field("Functional Area")].join(" ");
+      const biomedical = /biomedical|medical equipment|medical device|radiology|x-ray|clinical engineering/i.test(evidence);
+      const role = /engineer|technician|bme|field service/i.test(title);
+      if (!biomedical || !role) continue;
+      // Exclude unrelated sales-only vacancies even when the company is a medtech supplier.
+      if (/sales professional/i.test(title)) continue;
+      const enrichedDescription = "Biomedical / medical equipment role. " + [description, "Qualification: "+qualification, "Experience: "+field("Experience")].filter(Boolean).join(" ");
+      const j = normaliseEmployerJob({
+        title, company: "TBS India Telematic and Biomedical Services", description: enrichedDescription,
+        country: "India", city: location, source: "TBS India", id: code || title,
+        sourceUrl: tbsUrl, applyUrl: "https://www.tbs-india.com/apply-now.php", published: posted,
+      });
+      if (relevant(j, "biomedical")) jobs.push(j);
+    }
+  } catch (e) { errors.push("TBS India careers: "+String(e)); }
+
+  // Acer's own open-opportunities page. Old dated cards are excluded from the live feed.
+  const acerUrl = "https://www.acerbiomedicals.com/careers/";
+  try {
+    const html = await getCareerHtml(acerUrl);
+    const cards = [...html.matchAll(/<li\\b[^>]*>([\\s\\S]*?)<\\/li>/gi)];
+    for (const card of cards) {
+      const body = card[1], plain = htmlText(body);
+      const heading = body.match(/<h2\\b[^>]*>([\\s\\S]*?)<\\/h2>/i);
+      const titleMatch = plain.match(/(?:Sr\\.?\\s+Biomedical Engineer[^\\n]*|Biomedical Engineer[^\\n]*|Service & Application Engineer[^\\n]*|Field Service Engineer[^\\n]*|Sales & Service Executive[^\\n]*)/i);
+      const title = htmlText(heading?.[1] || titleMatch?.[0] || "");
+      if (!title || !/biomedical|medical device|field service/i.test(title+" "+plain)) continue;
+      if (!/engineer|technician/i.test(title)) continue;
+      const dateMatch = plain.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\.?\\s+\\d{1,2},?\\s+\\d{4}/i);
+      const published = dateMatch ? parsePosted(dateMatch[0]) : null;
+      if (published && Date.now()-Date.parse(published) > 120*86400000) continue;
+      const href = body.match(/<a\\b[^>]*href=["']([^"']+)["']/i)?.[1];
+      const location = plain.match(/(?:Noida[^\\n]*|Delhi[^\\n]*|Mumbai[^\\n]*|Hyderabad[^\\n]*|Chennai[^\\n]*)/i)?.[0] || "India";
+      const j = normaliseEmployerJob({
+        title, company: "Acer Biomedicals LLP", description: plain,
+        country: "India", city: location, source: "Acer Biomedicals",
+        id: title+"|"+location, sourceUrl: acerUrl,
+        applyUrl: absoluteLink(href, acerUrl, acerUrl), published,
+      });
+      if (relevant(j, "biomedical")) jobs.push(j);
+    }
+  } catch (e) { errors.push("Acer Biomedicals careers: "+String(e)); }
+
+  // Sinoatrial lists current biomedical field-service vacancies and accepts applications on its careers page.
+  const sinoUrl = "https://sinoatrial.in/career";
+  try {
+    const html = await getCareerHtml(sinoUrl);
+    const headings = [...html.matchAll(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>/gi)];
+    for (let i=0; i<headings.length; i++) {
+      const title = htmlText(headings[i][1]);
+      if (!/field sales and service engineer|biomedical engineer/i.test(title)) continue;
+      const start = headings[i].index || 0;
+      const end = i+1<headings.length ? (headings[i+1].index || html.length) : html.length;
+      const section = htmlText(html.slice(start,end));
+      const j = normaliseEmployerJob({
+        title: "Biomedical Field Sales and Service Engineer", company: "Sinoatrial Medical Technologies",
+        description: section, country: "India", city: "Chennai", source: "Sinoatrial Medical Technologies",
+        id: "biomedical-field-sales-service-chennai", sourceUrl: sinoUrl, applyUrl: sinoUrl,
+      });
+      if (relevant(j, "biomedical")) jobs.push(j);
+    }
+  } catch (e) { errors.push("Sinoatrial careers: "+String(e)); }
+
+  // Biomagna's current UAE biomedical engineer vacancy is published as a dedicated employer page.
+  const biomagnaUrl = "https://www.biomagnamed.com/careers/biomedical-engineer/";
+  try {
+    const html = await getCareerHtml(biomagnaUrl);
+    const title = htmlText(html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1] || "Biomedical Engineer – Medical Equipment (UAE)");
+    const plain = htmlText(html);
+    const dateMatch = plain.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}/i);
+    const published = dateMatch ? parsePosted(dateMatch[0]) : null;
+    if (!published || Date.now()-Date.parse(published) <= 120*86400000) {
+      const j = normaliseEmployerJob({
+        title, company: "Biomagna Med", description: plain, country: "United Arab Emirates",
+        city: "Ajman", source: "Biomagna Med", id: "biomedical-engineer-uae",
+        sourceUrl: biomagnaUrl, applyUrl: biomagnaUrl, published,
+      });
+      if (relevant(j, "biomedical")) jobs.push(j);
+    }
+  } catch (e) { errors.push("Biomagna careers: "+String(e)); }
+  return { jobs, errors };
+}
+
 async function collect(q: string, country: string, type: string) {
   const errors: string[] = [];
   const jobs: any[] = [];
+  const employerPages = await collectEmployerCareerPages();
+  jobs.push(...employerPages.jobs);
+  errors.push(...employerPages.errors);
   // Jobicy is a global remote-jobs feed; keep its source attribution and original URL.
   try {
     const u = new URL("https://jobicy.com/api/jobs");
