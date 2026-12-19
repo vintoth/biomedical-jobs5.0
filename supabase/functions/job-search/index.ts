@@ -220,6 +220,35 @@ async function collectEmployerCareerPages() {
       if (relevant(j, "biomedical")) jobs.push(j);
     }
   } catch (e) { errors.push("Biomagna careers: "+String(e)); }
+
+  // Uganda hospital career pages: direct employer vacancy details and application forms.
+  const ishuUrl = "https://www.careers-page.com/ishu/job/LRW93X36";
+  try {
+    const html = await getCareerHtml(ishuUrl);
+    const title = htmlText(html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1] || "Biomedical Engineer");
+    const plain = htmlText(html);
+    const j = normaliseEmployerJob({
+      title: "Biomedical Engineer", company: "International Specialized Hospital of Uganda",
+      description: plain, country: "Uganda", city: "Lubowa, Kampala",
+      source: "International Specialized Hospital of Uganda", id: "L RW93X36".replace(/\\s/g, ""),
+      sourceUrl: ishuUrl, applyUrl: "https://www.careers-page.com/ishu/job/LRW93X36/apply",
+    });
+    if (/biomedical equipment|medical devices/i.test(plain) && relevant(j, "biomedical")) jobs.push(j);
+  } catch (e) { errors.push("International Specialized Hospital of Uganda: "+String(e)); }
+
+  const akuUrl = "https://www.aku.edu/vacancies/Pages/job-detail.aspx?JobID=9110&Title=Bio+Medical+Engineer%2C+Nakawa+Medical+Center";
+  try {
+    const html = await getCareerHtml(akuUrl);
+    const plain = htmlText(html);
+    const j = normaliseEmployerJob({
+      title: "Biomedical Engineer – Nakawa Medical Center", company: "Aga Khan University Hospital",
+      description: plain, country: "Uganda", city: "Nakawa, Kampala",
+      source: "Aga Khan University Hospital", id: "AKU-9110",
+      sourceUrl: akuUrl, applyUrl: akuUrl,
+    });
+    if (/repair, calibrate, and maintain medical equipment/i.test(plain) && relevant(j, "biomedical")) jobs.push(j);
+  } catch (e) { errors.push("Aga Khan University Hospital careers: "+String(e)); }
+
   return { jobs, errors };
 }
 
