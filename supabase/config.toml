@@ -1,0 +1,4 @@
+# Public search is protected by read-only upstream access.
+# The sync mode performs its own service-role bearer check inside the function.
+[functions.job-search]
+verify_jwt = false
