@@ -163,7 +163,7 @@ async function collectEmployerCareerPages() {
     for (const card of cards) {
       const body = card[1], plain = htmlText(body);
       const heading = body.match(/<h2\\b[^>]*>([\\s\\S]*?)<\\/h2>/i);
-      const titleMatch = plain.match(/(?:Sr\\.?\\s+Biomedical Engineer[^\\n]*|Biomedical Engineer[^\\n]*|Service & Application Engineer[^\\n]*|Field Service Engineer[^\\n]*|Sales & Service Executive[^\\n]*)/i);
+      const titleMatch = plain.match(/(?:Sr\\.?\\s+Biomedical Engineer|Biomedical Engineer|Service & Application Engineer|Field Service Engineer|Sales & Service Executive)(?:\\s+[^0-9]{0,100})/i);
       const title = htmlText(heading?.[1] || titleMatch?.[0] || "");
       if (!title || !/biomedical|medical device|field service/i.test(title+" "+plain)) continue;
       if (!/engineer|technician/i.test(title)) continue;
