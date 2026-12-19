@@ -13,23 +13,6 @@
    const label=document.createElement("label");label.id="careerhubNameLabel";label.textContent="Full name";
    const input=document.createElement("input");input.id="careerhubFullName";input.autocomplete="name";input.placeholder="Your full name";label.appendChild(input);form.insertBefore(label,form.firstChild);
   }
-  if(!document.getElementById("careerhubCV")){
-   const label=document.createElement("label");label.textContent="Upload CV (PDF, max 5 MB)";
-   const file=document.createElement("input");file.type="file";file.id="careerhubCV";file.accept="application/pdf";label.appendChild(file);
-   const upload=document.createElement("button");upload.type="button";upload.className="btn outline full";upload.textContent="Upload CV";
-   upload.addEventListener("click",async()=>{
-    try{
-     if(!user)throw new Error("Please log in first.");
-     const f=file.files[0];if(!f||f.type!=="application/pdf"||f.size>5242880)throw new Error("Choose a PDF CV smaller than 5 MB.");
-     const path=user.id+"/cv-"+Date.now()+".pdf";
-     const up=await client.storage.from("candidate-cvs").upload(path,f,{contentType:"application/pdf"});
-     if(up.error)throw up.error;
-     const saved=await client.from("profiles").update({cv_path:path}).eq("id",user.id);
-     if(saved.error)throw saved.error;say("CV uploaded privately.");
-    }catch(e){say(e.message||"CV upload failed.");}
-   });
-   form.appendChild(label);form.appendChild(upload);
-  }
  }
  function toggleName(){
   const title=document.getElementById("modalTitle");const label=document.getElementById("careerhubNameLabel");
@@ -134,7 +117,7 @@
   const button=document.getElementById("accountSubmit");button.disabled=true;
   try{
    let r;
-   if(registering){const name=(document.getElementById("careerhubFullName")||{}).value||"";r=await client.auth.signUp({email,password,options:{data:{full_name:name.trim()}}});}
+   if(registering){const name=(document.getElementById("careerhubFullName")||{}).value||"";r=await client.auth.signUp({email,password,options:{data:{full_name:name.trim()},emailRedirectTo:window.location.origin+window.location.pathname}});}
    else r=await client.auth.signInWithPassword({email,password});
    if(r.error)throw r.error;
    if(registering)say("Registration submitted. Check your email to confirm, then log in.");
