@@ -49,3 +49,8 @@ Only a trusted project owner should do this. New accounts are candidates by defa
 - Do not allow users to set their own role.
 - Add privacy policy, terms, contact details, data deletion, and CV retention controls.
 - Test with two separate candidate accounts before launch.
+
+## 8. Candidate My Profile dashboard
+The additive migration `supabase/migrations/002_candidate_profile_fields.sql` adds education, experience, skills, location, preferred-country, and LinkedIn fields to the existing `profiles` table. Run this migration once in Supabase SQL Editor after the original migration. It does not delete or replace existing profile data.
+
+After a candidate signs in, the **My Profile** button opens the profile dashboard. Candidates can save their personal and professional details, upload or replace a PDF CV (maximum 5 MB), and open their current CV through a short-lived signed URL. The CV bucket remains private. Do not make the bucket public or expose service-role credentials.
