@@ -34,6 +34,7 @@
  function toggleName(){
   const title=document.getElementById("modalTitle");const label=document.getElementById("careerhubNameLabel");
   if(label&&title)label.style.display=title.textContent.toLowerCase().includes("create")?"block":"none";
+  say("Supabase authentication is connected. Enter your details to continue.");
  }
  async function refreshSession(){
   const r=await client.auth.getSession();user=r.data&&r.data.session?r.data.session.user:null;
@@ -64,7 +65,7 @@
   if(country)q=q.eq("country",country);if(type)q=q.eq("employment_type",type);
   if(keyword)q=q.or("title.ilike.%"+keyword+"%,company_name.ilike.%"+keyword+"%,category.ilike.%"+keyword+"%");
   const r=await q;if(r.error){console.warn("CareerHub job query:",r.error.message);return;}
-  if(!r.data||!r.data.length)return; // Keep the existing sample preview when no live jobs exist.
+  if(!r.data||!r.data.length)return;
   const list=document.getElementById("jobList");list.innerHTML="";
   document.getElementById("jobCount").textContent=r.data.length+" published jobs";
   r.data.forEach(j=>{
