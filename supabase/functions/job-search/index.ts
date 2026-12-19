@@ -171,7 +171,7 @@ async function collectEmployerCareerPages() {
       const published = dateMatch ? parsePosted(dateMatch[0]) : null;
       if (published && Date.now()-Date.parse(published) > 120*86400000) continue;
       const href = body.match(/<a\\b[^>]*href=["']([^"']+)["']/i)?.[1];
-      const location = plain.match(/(?:Noida[^\\n]*|Delhi[^\\n]*|Mumbai[^\\n]*|Hyderabad[^\\n]*|Chennai[^\\n]*)/i)?.[0] || "India";
+      const location = plain.match(/(?:Noida(?:\\s+Sec(?:tor)?[- ]?\\d+)?|Delhi(?:,\\s*Noida)?|Mumbai|Hyderabad(?:\\s*&\\s*Vijayawada)?|Chennai)/i)?.[0] || "India";
       const j = normaliseEmployerJob({
         title, company: "Acer Biomedicals LLP", description: plain,
         country: "India", city: location, source: "Acer Biomedicals",
