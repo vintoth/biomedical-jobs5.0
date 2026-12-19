@@ -47,7 +47,7 @@ drop trigger if exists jobs_updated_at on public.jobs;
 create trigger jobs_updated_at before update on public.jobs for each row execute function public.set_updated_at();
 create or replace function public.prevent_profile_role_change() returns trigger language plpgsql as $$
 begin
- if new.role is distinct from old.role and coalesce(auth.jwt()->>'app_role','') <> 'admin' then
+ if new.role is distinct from old.role and current_user not in ('postgres','supabase_admin') and coalesce(auth.jwt()->>'app_role','') <> 'admin' then
   raise exception 'Profile role can only be changed by a trusted administrator';
  end if;
  return new;
