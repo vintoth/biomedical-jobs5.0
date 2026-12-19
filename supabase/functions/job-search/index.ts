@@ -129,11 +129,11 @@ async function collectEmployerCareerPages() {
   const tbsUrl = "https://www.tbs-india.com/job-lists.php";
   try {
     const html = await getCareerHtml(tbsUrl);
-    const blocks = [...html.matchAll(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>\\s*<ul\\b[^>]*>([\\s\\S]*?)<\\/ul>/gi)];
+    const blocks = [...html.matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3>\s*<ul\b[^>]*>([\s\S]*?)<\/ul>/gi)];
     for (const block of blocks) {
       const title = htmlText(block[1]);
       const list = block[2];
-      const fields = [...list.matchAll(/<li\\b[^>]*>([\\s\\S]*?)<\\/li>/gi)].map(m => htmlText(m[1]));
+      const fields = [...list.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map(m => htmlText(m[1]));
       const field = (label: string) => fields.find(v => v.toLowerCase().startsWith(label.toLowerCase()))?.replace(new RegExp("^"+label+"\\s*:?\\s*", "i"), "") || "";
       const code = field("Job Code");
       const qualification = field("Academic Qualification");
@@ -160,19 +160,19 @@ async function collectEmployerCareerPages() {
   const acerUrl = "https://www.acerbiomedicals.com/careers/";
   try {
     const html = await getCareerHtml(acerUrl);
-    const cards = [...html.matchAll(/<li\\b[^>]*>([\\s\\S]*?)<\\/li>/gi)];
+    const cards = [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)];
     for (const card of cards) {
       const body = card[1], plain = htmlText(body);
-      const heading = body.match(/<h2\\b[^>]*>([\\s\\S]*?)<\\/h2>/i);
-      const titleMatch = plain.match(/(?:Sr\\.?\\s+Biomedical Engineer|Biomedical Engineer|Service & Application Engineer|Field Service Engineer|Sales & Service Executive)(?:\\s+[^0-9]{0,100})/i);
+      const heading = body.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/i);
+      const titleMatch = plain.match(/(?:Sr\.?\s+Biomedical Engineer|Biomedical Engineer|Service & Application Engineer|Field Service Engineer|Sales & Service Executive)(?:\s+[^0-9]{0,100})/i);
       const title = htmlText(heading?.[1] || titleMatch?.[0] || "");
       if (!title || !/biomedical|medical device|field service/i.test(title+" "+plain)) continue;
       if (!/engineer|technician/i.test(title)) continue;
-      const dateMatch = plain.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\\.?\\s+\\d{1,2},?\\s+\\d{4}/i);
+      const dateMatch = plain.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?\s+\d{1,2},?\s+\d{4}/i);
       const published = dateMatch ? parsePosted(dateMatch[0]) : null;
       if (published && Date.now()-Date.parse(published) > 120*86400000) continue;
-      const href = body.match(/<a\\b[^>]*href=["']([^"']+)["']/i)?.[1];
-      const location = plain.match(/(?:Noida(?:\\s+Sec(?:tor)?[- ]?\\d+)?|Delhi(?:,\\s*Noida)?|Mumbai|Hyderabad(?:\\s*&\\s*Vijayawada)?|Chennai)/i)?.[0] || "India";
+      const href = body.match(/<a\b[^>]*href=["']([^"']+)["']/i)?.[1];
+      const location = plain.match(/(?:Noida(?:\s+Sec(?:tor)?[- ]?\d+)?|Delhi(?:,\s*Noida)?|Mumbai|Hyderabad(?:\s*&\s*Vijayawada)?|Chennai)/i)?.[0] || "India";
       const j = normaliseEmployerJob({
         title, company: "Acer Biomedicals LLP", description: plain,
         country: "India", city: location, source: "Acer Biomedicals",
@@ -187,7 +187,7 @@ async function collectEmployerCareerPages() {
   const sinoUrl = "https://sinoatrial.in/career";
   try {
     const html = await getCareerHtml(sinoUrl);
-    const headings = [...html.matchAll(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>/gi)];
+    const headings = [...html.matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3>/gi)];
     for (let i=0; i<headings.length; i++) {
       const title = htmlText(headings[i][1]);
       if (!/field sales and service engineer|biomedical engineer/i.test(title)) continue;
@@ -207,9 +207,9 @@ async function collectEmployerCareerPages() {
   const biomagnaUrl = "https://www.biomagnamed.com/careers/biomedical-engineer/";
   try {
     const html = await getCareerHtml(biomagnaUrl);
-    const title = htmlText(html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1] || "Biomedical Engineer – Medical Equipment (UAE)");
+    const title = htmlText(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "Biomedical Engineer – Medical Equipment (UAE)");
     const plain = htmlText(html);
-    const dateMatch = plain.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}/i);
+    const dateMatch = plain.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}/i);
     const published = dateMatch ? parsePosted(dateMatch[0]) : null;
     if (!published || Date.now()-Date.parse(published) <= 120*86400000) {
       const j = normaliseEmployerJob({
@@ -225,12 +225,12 @@ async function collectEmployerCareerPages() {
   const ishuUrl = "https://www.careers-page.com/ishu/job/LRW93X36";
   try {
     const html = await getCareerHtml(ishuUrl);
-    const title = htmlText(html.match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i)?.[1] || "Biomedical Engineer");
+    const title = htmlText(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] || "Biomedical Engineer");
     const plain = htmlText(html);
     const j = normaliseEmployerJob({
       title: "Biomedical Engineer", company: "International Specialized Hospital of Uganda",
       description: plain, country: "Uganda", city: "Lubowa, Kampala",
-      source: "International Specialized Hospital of Uganda", id: "L RW93X36".replace(/\\s/g, ""),
+      source: "International Specialized Hospital of Uganda", id: "L RW93X36".replace(/\s/g, ""),
       sourceUrl: ishuUrl, applyUrl: "https://www.careers-page.com/ishu/job/LRW93X36/apply",
     });
     if (/biomedical equipment|medical devices/i.test(plain) && relevant(j, "biomedical")) jobs.push(j);
