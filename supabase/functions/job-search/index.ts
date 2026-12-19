@@ -24,27 +24,31 @@ function relevant(j: any, q: string) {
   const tags = (j.tags || []).join(" ").toLowerCase();
   const hay = [title, description, category, tags].join(" ");
 
-  // Accept clearly biomedical/clinical equipment job titles directly.
-  // A company or job description merely mentioning medical devices is not enough.
+  // Direct biomedical and clinical-engineering role names, allowing common word order variations.
   const directRoleTitle =
-    /\b(biomedical|biomed|clinical)\s+(engineer|technician|technologist)\b/.test(title) ||
-    /\bbiomedical equipment\s+(engineer|technician|technologist)\b/.test(title) ||
-    /\bmedical equipment\s+(engineer|technician|technologist|service engineer)\b/.test(title) ||
-    /\bdialysis\s+(engineer|technician|technologist)\b/.test(title) ||
-    /\b(radiology|imaging|ultrasound|x[- ]?ray|laboratory|lab)\s+(equipment\s+)?(service\s+)?(engineer|technician|technologist)\b/.test(title) ||
-    /\bmedical device\s+(service\s+)?(engineer|technician|technologist)\b/.test(title);
+    /\b(biomedical|biomed)\b/.test(title) &&
+      /\b(engineer|technician|technologist|specialist)\b/.test(title) ||
+    /\bclinical\s+(engineer|engineering technician|technician|technologist)\b/.test(title) ||
+    /\bmedical\s+(equipment|device|instrumentation)\b.*\b(engineer|technician|technologist|specialist)\b/.test(title) ||
+    /\b(engineer|technician|technologist|specialist)\b.*\bmedical\s+(equipment|device|instrumentation)\b/.test(title) ||
+    /\bdialysis\b.*\b(engineer|technician|technologist|service)\b/.test(title) ||
+    /\b(engineer|technician|technologist|service)\b.*\bdialysis\b/.test(title) ||
+    /\b(radiology|imaging|ultrasound|x[- ]?ray|laboratory|lab|patient monitoring)\b.*\b(engineer|technician|technologist|service|maintenance)\b/.test(title) ||
+    /\b(engineer|technician|technologist|service|maintenance)\b.*\b(radiology|imaging|ultrasound|x[- ]?ray|laboratory|lab|patient monitoring)\b/.test(title) ||
+    /\bmedical device\b.*\b(service|field service|support)\b/.test(title);
 
-  // Generic field-service roles qualify only when the job itself names
-  // specific hospital/diagnostic equipment, not just a medtech employer.
+  // A general service/maintenance title is relevant only when the vacancy itself
+  // explicitly names medical equipment or a hospital diagnostic device.
   const serviceRoleTitle =
-    /\b(field service|service|maintenance|repair|installation)\s+(engineer|technician|specialist)\b/.test(title) ||
-    /\b(engineer|technician)\s+(service|maintenance)\b/.test(title);
-  const specificEquipment =
-    /\b(patient monitor|ventilator|defibrillator|electrocardiograph|\becg\b|ultrasound scanner|x[- ]?ray system|ct scanner|mri scanner|dialysis machine|anaesthesia machine|anesthesia machine|hematology analyzer|haematology analyzer|chemistry analyzer|blood gas analyzer|laboratory analyzer|lab analyzer|medical imaging equipment|hospital equipment)\b/.test(description);
+    /\b(field service|service|maintenance|repair|installation|technical support)\b.*\b(engineer|technician|specialist)\b/.test(title) ||
+    /\b(engineer|technician|specialist)\b.*\b(field service|service|maintenance|repair|installation)\b/.test(title);
 
-  if (!directRoleTitle && !(serviceRoleTitle && specificEquipment)) return false;
+  const equipmentEvidence =
+    /\b(patient monitor|patient monitoring|multiparameter monitor|ventilator|defibrillator|electrocardiograph|ecg machine|ecg|ultrasound( scanner| machine)?|x[- ]?ray( system| machine)?|ct scanner|mri scanner|dialysis machine|ha?emodialysis|anaesthesia machine|anesthesia machine|ha?ematology analy[sz]er|chemistry analy[sz]er|blood gas analy[sz]er|laboratory analy[sz]er|lab analy[sz]er|medical imaging equipment|medical devices?|medical equipment|hospital equipment|clinical equipment|icu equipment|operating theatre equipment)\b/.test([title, description].join(" "));
 
-  // "biomedical" is the default portal search. Other terms narrow valid roles.
+  if (!directRoleTitle && !(serviceRoleTitle && equipmentEvidence)) return false;
+
+  // The default biomedical search includes matching roles; extra terms narrow results.
   const query = q.trim().toLowerCase();
   const words = query && query !== "biomedical" ? query.split(/\s+/).filter(Boolean) : [];
   return words.every(word => hay.includes(word));
@@ -89,7 +93,7 @@ async function collect(q: string, country: string, type: string) {
   try {
     const u = new URL("https://jobicy.com/api/jobs");
     u.searchParams.set("count", "100");
-    u.searchParams.set("tag", "biomedical");
+    u.searchParams.set("tag", "biomedical,biomed,clinical engineer,medical equipment,dialysis,medical device");
     const data = await getJson(u.toString());
     for (const raw of (data.jobs || data.data || [])) {
       const j = normaliseJobicy(raw);
