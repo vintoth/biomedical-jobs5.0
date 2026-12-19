@@ -33,8 +33,8 @@ function relevant(j: any, q: string) {
     /\b(engineer|technician|technologist|specialist)\b.*\bmedical\s+(equipment|device|instrumentation)\b/.test(title) ||
     /\bdialysis\b.*\b(engineer|technician|technologist|service)\b/.test(title) ||
     /\b(engineer|technician|technologist|service)\b.*\bdialysis\b/.test(title) ||
-    /\b(radiology|imaging|ultrasound|x[- ]?ray|laboratory|lab|patient monitoring)\b.*\b(engineer|technician|technologist|service|maintenance)\b/.test(title) ||
-    /\b(engineer|technician|technologist|service|maintenance)\b.*\b(radiology|imaging|ultrasound|x[- ]?ray|laboratory|lab|patient monitoring)\b/.test(title) ||
+    /\b(radiology|imaging|ultrasound|x[- ]?ray|patient monitoring|laboratory equipment|lab equipment)\b.*\b(engineer|technician|technologist|service|maintenance)\b/.test(title) ||
+    /\b(engineer|technician|technologist|service|maintenance)\b.*\b(radiology|imaging|ultrasound|x[- ]?ray|patient monitoring|laboratory equipment|lab equipment)\b/.test(title) ||
     /\bmedical device\b.*\b(service|field service|support)\b/.test(title);
 
   // A general service/maintenance title is relevant only when the vacancy itself
