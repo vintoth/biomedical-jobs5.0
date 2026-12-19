@@ -39,11 +39,15 @@
     }catch(e){errors.push(String(e));}
     let stored=[];
     if(client){
-      let query=client.from("jobs").select("id,title,company_name,country,city,employment_type,category,application_url,source_url,source_name,published_at,expires_at,verified").eq("status","published").or("expires_at.is.null,expires_at.gt."+new Date().toISOString()).order("published_at",{ascending:false}).limit(60);
-      if(country)query=query.ilike("country","%"+country+"%");
-      if(type)query=query.ilike("employment_type","%"+type+"%");
-      if(q)query=query.or("title.ilike.%"+q+"%,company_name.ilike.%"+q+"%,description.ilike.%"+q+"%,category.ilike.%"+q+"%");
-      const r=await query;if(!r.error)stored=r.data||[];else errors.push("CareerHub database: "+r.error.message);
+      let query=client.from("jobs").select("id,title,company_name,country,city,employment_type,category,application_url,source_url,source_name,source_job_id,published_at,expires_at,verified,description").eq("status","published").or("expires_at.is.null,expires_at.gt."+new Date().toISOString()).order("published_at",{ascending:false}).limit(60);
+      const r=await query;
+      if(!r.error){
+        const terms=q.toLowerCase().split(/\\s+/).filter(Boolean);
+        stored=(r.data||[]).filter(j=>{
+          const hay=[j.title,j.company_name,j.description,j.category].join(" ").toLowerCase();
+          return terms.every(term=>hay.includes(term))&&(!country||(j.country||"").toLowerCase().includes(country.toLowerCase()))&&(!type||(j.employment_type||"").toLowerCase().includes(type.toLowerCase()));
+        });
+      }else errors.push("CareerHub database: "+r.error.message);
     }
     const map=new Map();
     [...stored,...external].forEach(j=>{const key=(j.source_name||"CareerHub")+"|"+(j.source_job_id||j.id||j.application_url);if(!map.has(key))map.set(key,j);});
