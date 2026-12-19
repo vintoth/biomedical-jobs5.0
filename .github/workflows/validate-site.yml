@@ -1,0 +1,24 @@
+name: Validate CareerHub static site
+on:
+  push:
+    branches: [main, chatgpt-connection-check]
+  pull_request:
+    branches: [main]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check required files
+        run: |
+          test -f index.html
+          test -f styles.css
+          test -f app.js
+          test -f supabase-config.js
+          test -f careerhub-backend.js
+          test -f supabase/migrations/001_careerhub_platform.sql
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check careerhub-backend.js
+          node --check supabase-config.js
