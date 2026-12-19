@@ -45,9 +45,9 @@
   </section>
   <section class="content-grid" id="jobs">
     <div class="panel jobs-panel">
-      <div class="section-head"><div><span class="flame">✦</span><h2>Latest Biomedical Jobs</h2></div><span class="muted" id="jobCount">Sample listings</span></div>
+      <div class="section-head"><div><span class="flame">✦</span><h2>Latest Biomedical Jobs</h2></div><span class="muted" id="jobCount">Loading live listings…</span></div>
       <div id="jobList" class="job-list"></div>
-      <p class="notice">Demo listings are shown for layout preview. Connect approved job feeds/APIs to display verified live vacancies.</p>
+      <p class="notice">Live jobs are being loaded from external job feeds and the CareerHub database. External vacancies are not independently verified.</p>
     </div>
     <aside class="side-column">
       <div class="global-card"><span class="globe-icon">🌍</span><h2>Explore Global Opportunities</h2><p>Discover biomedical roles across hospitals, medical-device companies and healthcare technology teams.</p><a href="#jobs">Explore jobs →</a></div>
@@ -67,10 +67,11 @@
     <div><h2>Career tools</h2><p>Prepare your biomedical CV, organise your skills and follow your applications.</p><a href="#contact">Get started →</a></div>
   </section>
 </main>
-<footer id="contact"><div class="footer-brand">✚ BioMed CareerHub <small>Connecting biomedical talent worldwide</small></div><div><b>Quick Links</b><a href="#home">Home</a><a href="#jobs">Jobs</a><a href="#companies">Companies</a></div><div><b>Resources</b><a href="#tools">Career Tools</a><a href="#about">About</a><a href="mailto:careers@example.com">Contact</a></div><div><b>Job alerts</b><form id="subscribe"><input type="email" required placeholder="Your email address"><button class="btn primary">Subscribe</button></form><small id="subscribeMsg"></small></div><p class="copyright">© 2026 BioMed CareerHub. Account authentication and private CV storage are connected; verified live jobs and email alerts are being configured.</p></footer>
+<footer id="contact"><div class="footer-brand">✚ BioMed CareerHub <small>Connecting biomedical talent worldwide</small></div><div><b>Quick Links</b><a href="#home">Home</a><a href="#jobs">Jobs</a><a href="#companies">Companies</a></div><div><b>Resources</b><a href="#tools">Career Tools</a><a href="#about">About</a><a href="mailto:careers@example.com">Contact</a></div><div><b>Job alerts</b><form id="subscribe"><input type="email" required placeholder="Your email address"><button class="btn primary">Subscribe</button></form><small id="subscribeMsg"></small></div><p class="copyright">© 2026 BioMed CareerHub. Candidate accounts and private CV storage are connected. Live job feeds are provided with source attribution.</p></footer>
 <div class="modal-backdrop" id="modal"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">Welcome back</h2><p id="modalDesc">Sign in to manage your career profile.</p><form id="accountForm"><label>Email address<input type="email" required placeholder="name@example.com"></label><label>Password<input type="password" required minlength="6" placeholder="At least 6 characters"></label><button class="btn primary full" id="accountSubmit">Login</button></form><small id="accountMsg">Authentication will be enabled after backend configuration.</small></div></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
 <script src="app.js"></script>
 <script src="careerhub-backend.js"></script>
+<script src="live-job-search.js"></script>
 </body></html>
