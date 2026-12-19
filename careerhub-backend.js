@@ -119,7 +119,7 @@
    const path=user.id+"/avatar-"+Date.now();
    const up=await client.storage.from("candidate-avatars").upload(path,file,{contentType:file.type,upsert:true});
    if(up.error)throw up.error;
-   const saved=await client.from("profiles").update({profile_photo_path:path}).eq("id",user.id);
+   const saved=await client.from("profiles").upsert({id:user.id,profile_photo_path:path},{onConflict:"id"});
    if(saved.error)throw saved.error;
    window.careerhubAvatarPath=path;
    const signed=await client.storage.from("candidate-avatars").createSignedUrl(path,3600);
@@ -139,7 +139,7 @@
  async function extractResumeText(file){
   const pdfjs=await loadPdfJs(),bytes=await file.arrayBuffer(),pdf=await pdfjs.getDocument({data:bytes}).promise;
   let textParts=[];
-  for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent();textParts.push(content.items.map(x=>x.str).join(" "));}
+  for(let p=1;p<=pdf.numPages;p++){const page=await pdf.getPage(p),content=await page.getTextContent();textParts.push(content.items.map(x=>x.str+(x.hasEOL?"\n":" ")).join("").trim());}
   return textParts.join("\n").replace(/[ \t]+/g," ").trim();
  }
  function fillIfBlank(form,key,value){
@@ -181,7 +181,7 @@
    const path=user.id+"/cv-"+Date.now()+".pdf";
    const up=await client.storage.from("candidate-cvs").upload(path,file,{contentType:"application/pdf"});
    if(up.error)throw up.error;
-   const saved=await client.from("profiles").update({cv_path:path}).eq("id",user.id);
+   const saved=await client.from("profiles").upsert({id:user.id,cv_path:path},{onConflict:"id"});
    if(saved.error)throw saved.error;
    window.careerhubCvPath=path;document.getElementById("careerhubViewCV").style.display="inline-block";
    status.textContent="Resume uploaded. We filled the profile fields we could identify. Please review every field and complete anything missing, then click Save All Profile Details.";
@@ -215,8 +215,8 @@
   const d=profileData(),el=document.getElementById("careerhubResumePreview");
   if(!d.name&&!d.qualification&&!d.work&&!d.skills){el.textContent="Please complete your profile details first.";return;}
   const section=(title,body)=>body?'<section><h2>'+title+'</h2><p>'+esc(body).replace(/\n/g,"<br>")+'</p></section>':"";
-  const contact=[d.phone,[d.city,d.country].filter(Boolean).join(", "),d.linkedin].filter(Boolean).join(" | ");
-  const html='<!doctype html><html><head><meta charset="utf-8"><title>'+esc(d.name||"Professional Resume")+'</title><style>body{font:11pt Arial,sans-serif;color:#222;max-width:800px;margin:35px auto;line-height:1.45}h1{font-size:24pt;margin:0;color:#17365d}h2{font-size:12pt;color:#17365d;border-bottom:1px solid #789;padding-bottom:4px;margin:18px 0 6px}p{margin:4px 0;white-space:normal}.headline{font-size:13pt;font-weight:bold;margin:4px 0}.contact{color:#444;font-size:9.5pt}section{break-inside:avoid}@media print{body{margin:16mm}}</style></head><body><h1>'+esc(d.name||"Candidate Name")+'</h1><div class="headline">'+esc(d.headline||"")+'</div><p class="contact">'+esc(contact)+'</p>'+section("PROFESSIONAL SUMMARY",d.qualification+(d.experience?" | "+d.experience+" years of experience":"")+(d.employer?" | "+d.employer:""))+section("WORK EXPERIENCE",d.work)+section("EDUCATION",d.qualification+(d.institution?" | "+d.institution:"")+(d.graduation?" | "+d.graduation:""))+section("TECHNICAL SKILLS",d.skills)+section("INTERNSHIP EXPERIENCE",d.internship)+section("CERTIFICATIONS",d.certifications)+section("WORKSHOPS & TRAINING",d.workshops)+'</body></html>';
+  const contact=[user&&user.email,d.phone,[d.city,d.country].filter(Boolean).join(", "),d.linkedin].filter(Boolean).join(" | ");
+  const html='<!doctype html><html><head><meta charset="utf-8"><title>'+esc(d.name||"Professional Resume")+'</title><style>body{font:11pt Arial,sans-serif;color:#222;max-width:800px;margin:35px auto;line-height:1.45}h1{font-size:24pt;margin:0;color:#17365d}h2{font-size:12pt;color:#17365d;border-bottom:1px solid #789;padding-bottom:4px;margin:18px 0 6px}p{margin:4px 0;white-space:normal}.headline{font-size:13pt;font-weight:bold;margin:4px 0}.contact{color:#444;font-size:9.5pt}section{break-inside:avoid}@media print{body{margin:16mm}}</style></head><body><h1>'+esc(d.name||"Candidate Name")+'</h1><div class="headline">'+esc(d.headline||"")+'</div><p class="contact">'+esc(contact)+'</p>'+section("PROFESSIONAL SUMMARY",[d.headline,d.qualification,d.experience?d.experience+" years of experience":"",d.employer?"Current / recent employer: "+d.employer:"",d.skills?"Core skills: "+d.skills:""].filter(Boolean).join(" | "))+section("WORK EXPERIENCE",d.work+(d.address?"\nLocation: "+d.address:""))+section("EDUCATION",d.qualification+(d.institution?" | "+d.institution:"")+(d.graduation?" | "+d.graduation:""))+section("TECHNICAL SKILLS",d.skills)+section("INTERNSHIP EXPERIENCE",d.internship)+section("CERTIFICATIONS",d.certifications)+section("WORKSHOPS & TRAINING",d.workshops)+'</body></html>';
   el.innerHTML='<p><b>Resume preview is ready.</b> Use the button to open a print-ready version, then choose Save as PDF.</p><button type="button" class="btn primary" id="careerhubPrintResume">Open / Download Resume PDF</button>';
   document.getElementById("careerhubPrintResume").onclick=()=>{const w=window.open("","_blank");if(!w){alert("Please allow pop-ups to open your resume.");return;}w.document.open();w.document.write(html);w.document.close();w.focus();setTimeout(()=>w.print(),400);};
  }
