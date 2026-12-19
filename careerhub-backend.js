@@ -111,12 +111,21 @@
   if(r.error){profileStatus("Unable to open CV: "+r.error.message);return;}
   window.open(r.data.signedUrl,"_blank","noopener");
  }
-\n async function refreshSession(){
+ 
+ async function refreshSession(){
   const r=await client.auth.getSession();user=r.data&&r.data.session?r.data.session.user:null;
   const account=document.querySelector(".account");
+  if(account&&user&&!document.getElementById("careerhubMyProfile")){
+   const p=document.createElement("button");p.id="careerhubMyProfile";p.className="btn outline";p.textContent="My Profile";
+   p.addEventListener("click",openProfile);account.appendChild(p);
+  }
   if(account&&user&&!document.getElementById("careerhubSignOut")){
    const b=document.createElement("button");b.id="careerhubSignOut";b.className="btn outline";b.textContent="Logout";
    b.addEventListener("click",async()=>{const out=await client.auth.signOut();if(out.error)alert(out.error.message);else location.reload();});account.appendChild(b);
+  }
+  if(account&&!user){
+   document.getElementById("careerhubMyProfile")?.remove();
+   document.getElementById("careerhubSignOut")?.remove();
   }
  }
  async function accountSubmit(e){
