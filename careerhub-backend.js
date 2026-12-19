@@ -7,52 +7,55 @@
  const msg=document.getElementById("accountMsg");
  function say(s){if(msg)msg.textContent=s;}
  function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
- function addFields(){
-  const form=document.getElementById("accountForm");if(!form)return;
-  if(!document.getElementById("careerhubNameLabel")){
-   const label=document.createElement("label");label.id="careerhubNameLabel";label.textContent="Full name";
-   const input=document.createElement("input");input.id="careerhubFullName";input.autocomplete="name";input.placeholder="Your full name";label.appendChild(input);form.insertBefore(label,form.firstChild);
-  }
- }
+ function addFields(){}
  function toggleName(){
-  const title=document.getElementById("modalTitle");const label=document.getElementById("careerhubNameLabel");
-  if(label&&title)label.style.display=title.textContent.toLowerCase().includes("create")?"block":"none";
-  say("Supabase authentication is connected. Enter your details to continue.");
+  say("Enter your email and password to continue.");
  }
 
  function ensureProfileUI(){
   if(document.getElementById("careerhubProfile"))return;
   const section=document.createElement("section");section.id="careerhubProfile";section.style.cssText="display:none;width:94%;max-width:1100px;margin:24px auto 40px";
   section.innerHTML=`<style>
-  #careerhubProfile .profile-card{background:#fff;border:1px solid #e7e1f3;border-radius:16px;padding:22px;box-shadow:0 4px 16px #24105c08}
-  #careerhubProfile h2{margin:0 0 6px;color:#24105c}#careerhubProfile p{color:#77758d;font-size:13px}
+  #careerhubProfile .profile-card{background:#fff;border:1px solid #e7e1f3;border-radius:16px;padding:22px;box-shadow:0 4px 16px #24105c08;margin-bottom:16px}
+  #careerhubProfile h2{margin:0 0 6px;color:#24105c}#careerhubProfile h3{margin:0 0 12px;color:#342064;font-size:17px}
+  #careerhubProfile p{color:#77758d;font-size:13px}
   #careerhubProfile form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
   #careerhubProfile label{font-size:12px;font-weight:800;color:#342064}
-  #careerhubProfile input,#careerhubProfile textarea{display:block;width:100%;padding:11px;border:1px solid #e7e1f3;border-radius:9px;margin-top:6px;font:inherit;color:#19123b}
-  #careerhubProfile textarea{min-height:78px;resize:vertical}#careerhubProfile .wide{grid-column:1/-1}
+  #careerhubProfile input,#careerhubProfile textarea{display:block;width:100%;padding:11px;border:1px solid #e7e1f3;border-radius:9px;margin-top:6px;font:inherit;color:#19123b;box-sizing:border-box}
+  #careerhubProfile textarea{min-height:100px;resize:vertical}#careerhubProfile .wide{grid-column:1/-1}
   #careerhubProfile .profile-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
   #careerhubProfile .profile-status{font-size:12px;color:#4310a5}
+  #careerhubProfile .avatar-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+  #careerhubProfile .avatar{width:104px;height:104px;border-radius:50%;object-fit:cover;background:#f1edf8;border:2px solid #e7e1f3}
   @media(max-width:650px){#careerhubProfile form{grid-template-columns:1fr}#careerhubProfile .wide{grid-column:auto}}
-  </style><div class="profile-card"><div class="section-head"><div><span class="flame">✚</span><h2>My Profile</h2></div><button type="button" id="careerhubBack" class="btn outline">Back to Home</button></div>
-  <p>Complete your details once to build your biomedical career profile. Your information is visible only to your account unless you choose to share it.</p>
-  <form id="careerhubProfileForm">
+  </style>
+  <div class="profile-card"><div class="section-head"><div><span class="flame">✚</span><h2>My Profile</h2></div><button type="button" id="careerhubBack" class="btn outline">Back to Home</button></div>
+  <p>Register and login with email and password only. Add your career information here whenever you are ready.</p>
+  <div class="avatar-row"><img id="careerhubAvatarPreview" class="avatar" alt="Profile photo"><div><b>Profile Photo</b><p>JPG, PNG or WebP · Maximum 2 MB</p><input type="file" id="careerhubAvatarFile" accept="image/jpeg,image/png,image/webp"><button type="button" id="careerhubUploadAvatar" class="btn outline">Upload Photo</button></div></div>
+  </div>
+  <div class="profile-card"><h3>1. Personal Details</h3><form id="careerhubProfileForm">
    <label>Full name<input name="full_name" autocomplete="name"></label><label>Phone number<input name="phone" autocomplete="tel"></label>
    <label>Country<input name="country" autocomplete="country-name"></label><label>City<input name="city" autocomplete="address-level2"></label>
    <label class="wide">Address<input name="address" autocomplete="street-address"></label>
-   <label class="wide">Professional headline<input name="headline" placeholder="e.g. Biomedical Engineer | Medical Equipment Service"></label>
+   <label class="wide">Professional headline<input name="headline" placeholder="Biomedical Engineer | Medical Equipment Service"></label>
    <label>Highest qualification<input name="qualification" placeholder="Diploma / BSc / MSc"></label><label>College / University<input name="institution"></label>
-   <label>Graduation year<input name="graduation_year" inputmode="numeric"></label><label>Experience (years)<input name="experience_years" placeholder="e.g. 3"></label>
-   <label>Current / Previous Employer<input name="current_employer"></label><label>LinkedIn profile URL<input name="linkedin_url" type="url" placeholder="https://www.linkedin.com/in/..."></label>
-   <label class="wide">Technical Skills<textarea name="technical_skills" placeholder="ECG, patient monitors, ventilators, calibration, troubleshooting..."></textarea></label>
-   <label class="wide">Preferred Job Countries<textarea name="preferred_countries" placeholder="Uganda, UAE, Saudi Arabia, India..."></textarea></label>
-  </form>
-  <div class="profile-actions"><button type="button" id="careerhubSaveProfile" class="btn primary">Save Profile</button><label style="font-size:12px">Upload / Replace CV (PDF, max 5 MB)<input type="file" id="careerhubProfileCV" accept="application/pdf"></label><button type="button" id="careerhubUploadProfileCV" class="btn outline">Upload CV</button><button type="button" id="careerhubViewCV" class="btn outline" style="display:none">View Current CV</button></div>
-  <p id="careerhubProfileStatus" class="profile-status" aria-live="polite"></p></div>`;
+   <label>Graduation year<input name="graduation_year" inputmode="numeric"></label><label>Overall experience (years)<input name="experience_years"></label>
+   <label>Current / Previous Employer<input name="current_employer"></label><label>LinkedIn profile URL<input name="linkedin_url" type="url"></label>
+  </form></div>
+  <div class="profile-card"><h3>2. Work Experience</h3><p>Each line can contain: Job title | Company | Country | Duration | Responsibilities.</p><textarea id="careerhubWorkExperience" placeholder="Biomedical Engineer | ABC Hospital | Uganda | 2023–2025 | Preventive maintenance, breakdown service"></textarea></div>
+  <div class="profile-card"><h3>3. Internship Details</h3><p>Add each internship on a separate line: Role | Hospital / Company | Duration | Work handled.</p><textarea id="careerhubInternships" placeholder="Biomedical Intern | XYZ Hospital | 3 months | Patient monitor and ECG maintenance"></textarea></div>
+  <div class="profile-card"><h3>4. Workshops & Training</h3><p>Add workshop or training details, one per line.</p><textarea id="careerhubWorkshops" placeholder="Patient Monitor Maintenance Workshop | 2025 | ABC Institute"></textarea></div>
+  <div class="profile-card"><h3>5. Certifications</h3><p>Add certificate name, issuing organisation and year, one per line.</p><textarea id="careerhubCertifications" placeholder="Medical Equipment Safety | ABC Institute | 2025"></textarea></div>
+  <div class="profile-card"><h3>6. Technical Skills</h3><p>Separate skills with commas.</p><textarea id="careerhubSkills" placeholder="ECG, Patient Monitor, Ventilator, Defibrillator, Calibration, Troubleshooting, PCB servicing"></textarea></div>
+  <div class="profile-card"><h3>7. Job Preferences & CV</h3><form><label class="wide">Preferred Job Countries<textarea id="careerhubPreferredCountries" placeholder="Uganda, UAE, Saudi Arabia, India..."></textarea></label></form>
+   <div class="profile-actions"><label>Upload / Replace CV (PDF, max 5 MB)<input type="file" id="careerhubProfileCV" accept="application/pdf"></label><button type="button" id="careerhubUploadProfileCV" class="btn outline">Upload CV</button><button type="button" id="careerhubViewCV" class="btn outline" style="display:none">View Current CV</button><button type="button" id="careerhubSaveProfile" class="btn primary">Save All Profile Details</button></div>
+  </div><p id="careerhubProfileStatus" class="profile-status" aria-live="polite"></p>`;
   document.querySelector("footer").before(section);
   document.getElementById("careerhubBack").addEventListener("click",()=>{section.style.display="none";document.querySelector("main").style.display="";});
   document.getElementById("careerhubSaveProfile").addEventListener("click",saveProfile);
   document.getElementById("careerhubUploadProfileCV").addEventListener("click",uploadProfileCV);
   document.getElementById("careerhubViewCV").addEventListener("click",viewCV);
+  document.getElementById("careerhubUploadAvatar").addEventListener("click",uploadAvatar);
  }
  function profileStatus(s){const el=document.getElementById("careerhubProfileStatus");if(el)el.textContent=s;}
  async function openProfile(){
@@ -61,20 +64,48 @@
   profileStatus("Loading your profile...");
   const r=await client.from("profiles").select("*").eq("id",user.id).maybeSingle();
   if(r.error){profileStatus("Could not load profile: "+r.error.message);return;}
-  const form=document.getElementById("careerhubProfileForm");
-  const fields=["full_name","phone","country","city","address","headline","qualification","institution","graduation_year","experience_years","current_employer","linkedin_url","technical_skills","preferred_countries"];
-  fields.forEach(k=>{if(form.elements[k])form.elements[k].value=(r.data&&r.data[k])||((k==="full_name")?(user.user_metadata&&user.user_metadata.full_name)||"":"");});
-  window.careerhubCvPath=r.data&&r.data.cv_path||null;
+  const d=r.data||{},form=document.getElementById("careerhubProfileForm");
+  ["full_name","phone","country","city","address","headline","qualification","institution","graduation_year","experience_years","current_employer","linkedin_url"].forEach(k=>{if(form.elements[k])form.elements[k].value=d[k]||"";});
+  document.getElementById("careerhubWorkExperience").value=d.work_experience||"";
+  document.getElementById("careerhubInternships").value=d.internship_details||"";
+  document.getElementById("careerhubWorkshops").value=d.workshops||"";
+  document.getElementById("careerhubCertifications").value=d.certifications||"";
+  document.getElementById("careerhubSkills").value=d.technical_skills||"";
+  document.getElementById("careerhubPreferredCountries").value=d.preferred_countries||"";
+  window.careerhubCvPath=d.cv_path||null;window.careerhubAvatarPath=d.profile_photo_path||null;
   document.getElementById("careerhubViewCV").style.display=window.careerhubCvPath?"inline-block":"none";
-  profileStatus("You can update your details and save them here.");
+  const avatar=document.getElementById("careerhubAvatarPreview");avatar.removeAttribute("src");
+  if(window.careerhubAvatarPath){const signed=await client.storage.from("candidate-avatars").createSignedUrl(window.careerhubAvatarPath,3600);if(!signed.error)avatar.src=signed.data.signedUrl;}
+  profileStatus("Update any section and click Save All Profile Details.");
   window.scrollTo(0,0);
  }
  async function saveProfile(){
-  const form=document.getElementById("careerhubProfileForm");const data={id:user.id};
-  ["full_name","phone","country","city","address","headline","qualification","institution","graduation_year","experience_years","current_employer","linkedin_url","technical_skills","preferred_countries"].forEach(k=>data[k]=form.elements[k].value.trim());
-  const b=document.getElementById("careerhubSaveProfile");b.disabled=true;profileStatus("Saving profile...");
+  const form=document.getElementById("careerhubProfileForm"),data={id:user.id};
+  ["full_name","phone","country","city","address","headline","qualification","institution","graduation_year","experience_years","current_employer","linkedin_url"].forEach(k=>data[k]=form.elements[k].value.trim());
+  data.work_experience=document.getElementById("careerhubWorkExperience").value.trim();
+  data.internship_details=document.getElementById("careerhubInternships").value.trim();
+  data.workshops=document.getElementById("careerhubWorkshops").value.trim();
+  data.certifications=document.getElementById("careerhubCertifications").value.trim();
+  data.technical_skills=document.getElementById("careerhubSkills").value.trim();
+  data.preferred_countries=document.getElementById("careerhubPreferredCountries").value.trim();
+  const b=document.getElementById("careerhubSaveProfile");b.disabled=true;profileStatus("Saving all profile details...");
   const r=await client.from("profiles").upsert(data,{onConflict:"id"});
-  b.disabled=false;profileStatus(r.error?"Save failed: "+r.error.message:"Profile saved successfully.");
+  b.disabled=false;profileStatus(r.error?"Save failed: "+r.error.message:"All profile details saved successfully.");
+ }
+ async function uploadAvatar(){
+  try{
+   const file=document.getElementById("careerhubAvatarFile").files[0];
+   if(!file||!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>2097152)throw new Error("Choose a JPG, PNG or WebP photo smaller than 2 MB.");
+   const path=user.id+"/avatar-"+Date.now();
+   const up=await client.storage.from("candidate-avatars").upload(path,file,{contentType:file.type,upsert:true});
+   if(up.error)throw up.error;
+   const saved=await client.from("profiles").update({profile_photo_path:path}).eq("id",user.id);
+   if(saved.error)throw saved.error;
+   window.careerhubAvatarPath=path;
+   const signed=await client.storage.from("candidate-avatars").createSignedUrl(path,3600);
+   if(!signed.error)document.getElementById("careerhubAvatarPreview").src=signed.data.signedUrl;
+   profileStatus("Profile photo uploaded successfully.");
+  }catch(e){profileStatus(e.message||"Photo upload failed.");}
  }
  async function uploadProfileCV(){
   try{
@@ -117,7 +148,7 @@
   const button=document.getElementById("accountSubmit");button.disabled=true;
   try{
    let r;
-   if(registering){const name=(document.getElementById("careerhubFullName")||{}).value||"";r=await client.auth.signUp({email,password,options:{data:{full_name:name.trim()},emailRedirectTo:window.location.origin+window.location.pathname}});}
+   if(registering){r=await client.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});}
    else r=await client.auth.signInWithPassword({email,password});
    if(r.error)throw r.error;
    if(registering)say("Registration submitted. Check your email to confirm, then log in.");
@@ -147,7 +178,7 @@
   if(!configured||!window.supabase){console.info("CareerHub preview mode: configure supabase-config.js to enable account and database features.");return;}
   client=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);addFields();ensureProfileUI();
   const form=document.getElementById("accountForm");if(form)form.addEventListener("submit",accountSubmit,true);
-  document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",toggleName));
+  
   const title=document.getElementById("modalTitle");if(title)new MutationObserver(toggleName).observe(title,{childList:true,subtree:true,characterData:true});
   ["searchBtn"].forEach(id=>document.getElementById(id).addEventListener("click",loadJobs));
   ["keyword","country","jobType"].forEach(id=>document.getElementById(id).addEventListener(id==="keyword"?"keydown":"change",e=>{if(id!=="keyword"||e.key==="Enter")loadJobs();}));
