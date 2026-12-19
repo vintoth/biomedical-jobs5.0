@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="BioMed CareerHub — global biomedical engineering career opportunities.">
+  <title>BioMed CareerHub | Global Biomedical Jobs</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#"><span class="brandmark">✚</span><span><b>BioMed<br>CareerHub</b><small>Find · Apply · Grow</small></span></a>
+  <button class="menu-toggle" id="menuToggle" aria-label="Open menu">☰</button>
+  <nav id="mainNav">
+    <a class="active" href="#home">⌂ Home</a>
+    <a href="#jobs">Jobs</a><a href="#companies">Companies</a>
+    <a href="#tools">Career Tools</a><a href="#about">About</a><a href="#contact">Contact</a>
+  </nav>
+  <div class="account"><select aria-label="Choose region"><option>🌐 Worldwide</option><option>Africa</option><option>Asia</option><option>Europe</option><option>Middle East</option><option>North America</option></select>
+    <button class="btn outline" data-open="login">Login</button><button class="btn primary" data-open="register">Register</button></div>
+</header>
+<main id="home">
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow">YOUR NEXT OPPORTUNITY STARTS HERE</span>
+      <h1>Your Global Career Partner in <em>Biomedical Engineering</em></h1>
+      <p>Discover biomedical engineering, medical equipment and clinical engineering opportunities from around the world.</p>
+      <div class="hero-points"><span>✓ Global opportunities</span><span>✓ Smart job search</span><span>✓ Track applications</span></div>
+    </div>
+    <div class="hero-art" aria-label="Biomedical technology illustration">
+      <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+      <div class="globe">🌐</div><div class="pulse">⌁</div>
+      <div class="device-card"><span>♥</span><b>Biomedical</b><small>Engineering careers</small><div class="ecg"></div></div>
+      <p>Build your future<br>in healthcare technology</p>
+    </div>
+  </section>
+  <section class="searchbar" aria-label="Search jobs">
+    <label class="search-input">⌕ <input id="keyword" placeholder="Search Biomedical Engineer, FSE, Technician..."></label>
+    <label class="select-wrap">⌖ <select id="country"><option value="">All Countries</option><option>Uganda</option><option>India</option><option>United Arab Emirates</option><option>Saudi Arabia</option><option>United Kingdom</option><option>United States</option><option>Germany</option><option>Singapore</option></select></label>
+    <label class="select-wrap">▣ <select id="jobType"><option value="">All Job Types</option><option>Full-time</option><option>Contract</option><option>Part-time</option><option>Internship</option></select></label>
+    <button class="btn primary search-btn" id="searchBtn">⌕ Search Jobs</button>
+  </section>
+  <section class="stats">
+    <div><b>🌐 Global</b><span>Job Opportunities</span></div><div><b>195+</b><span>Countries to explore</span></div>
+    <div><b>Biomedical</b><span>Focused careers</span></div><div><b>↗</b><span>Career development</span></div>
+  </section>
+  <section class="content-grid" id="jobs">
+    <div class="panel jobs-panel">
+      <div class="section-head"><div><span class="flame">✦</span><h2>Latest Biomedical Jobs</h2></div><span class="muted" id="jobCount">Sample listings</span></div>
+      <div id="jobList" class="job-list"></div>
+      <p class="notice">Demo listings are shown for layout preview. Connect approved job feeds/APIs to display verified live vacancies.</p>
+    </div>
+    <aside class="side-column">
+      <div class="global-card"><span class="globe-icon">🌍</span><h2>Explore Global Opportunities</h2><p>Discover biomedical roles across hospitals, medical-device companies and healthcare technology teams.</p><a href="#jobs">Explore jobs →</a></div>
+      <div class="panel categories" id="tools"><div class="section-head"><h2>Popular Job Categories</h2><a href="#jobs">View all →</a></div>
+        <div class="category-grid">
+          <button data-category="Biomedical Engineer">＋ Biomedical Engineer</button><button data-category="Field Service Engineer">🔧 Field Service</button>
+          <button data-category="Medical Equipment Technician">⚙ Medical Equipment</button><button data-category="Clinical Engineer">▣ Clinical Support</button>
+          <button data-category="Research Engineer">⌕ Research</button><button data-category="Quality Engineer">✓ Manufacturing & QA</button>
+          <button data-category="Healthcare Technology">✚ Healthcare Technology</button><button data-category="">▦ All categories</button>
+        </div>
+      </div>
+    </aside>
+  </section>
+  <section class="trust-strip" id="companies"><b>Explore careers with leading healthcare & medical technology employers</b><div>GE HealthCare <span>SIEMENS</span> PHILIPS <strong>Medtronic</strong> Fresenius Medical Care</div></section>
+  <section class="lower-grid" id="about">
+    <div><h2>Make your next career move</h2><p>Create a profile, upload your CV and keep your job applications organised in one place.</p><button class="btn primary" data-open="register">Create free account</button></div>
+    <div><h2>Career tools</h2><p>Prepare your biomedical CV, organise your skills and follow your applications.</p><a href="#contact">Get started →</a></div>
+  </section>
+</main>
+<footer id="contact"><div class="footer-brand">✚ BioMed CareerHub <small>Connecting biomedical talent worldwide</small></div><div><b>Quick Links</b><a href="#home">Home</a><a href="#jobs">Jobs</a><a href="#companies">Companies</a></div><div><b>Resources</b><a href="#tools">Career Tools</a><a href="#about">About</a><a href="mailto:careers@example.com">Contact</a></div><div><b>Job alerts</b><form id="subscribe"><input type="email" required placeholder="Your email address"><button class="btn primary">Subscribe</button></form><small id="subscribeMsg"></small></div><p class="copyright">© 2026 BioMed CareerHub. Demo frontend — connect backend services before public launch.</p></footer>
+<div class="modal-backdrop" id="modal"><div class="modal"><button class="close" id="closeModal">×</button><h2 id="modalTitle">Welcome back</h2><p id="modalDesc">Sign in to manage your career profile.</p><form id="accountForm"><label>Email address<input type="email" required placeholder="name@example.com"></label><label>Password<input type="password" required minlength="6" placeholder="At least 6 characters"></label><button class="btn primary full" id="accountSubmit">Login</button></form><small id="accountMsg">Authentication will be enabled after backend configuration.</small></div></div>
+<script src="app.js"></script>
+</body></html>

@@ -1,0 +1,21 @@
+const jobs=[
+ {company:"GE HealthCare",logo:"GE",title:"Biomedical Engineer – Medical Equipment",country:"United States",type:"Full-time",category:"Biomedical Engineer",age:"Recently listed"},
+ {company:"Siemens Healthineers",logo:"S",title:"Field Service Engineer – Dialysis",country:"Germany",type:"Full-time",category:"Field Service Engineer",age:"Recently listed"},
+ {company:"Philips",logo:"P",title:"Biomedical Engineer",country:"Netherlands",type:"Contract",category:"Biomedical Engineer",age:"Recently listed"},
+ {company:"Medtronic",logo:"M",title:"Service Engineer – Life Support",country:"Singapore",type:"Full-time",category:"Field Service Engineer",age:"Recently listed"},
+ {company:"Fresenius Medical Care",logo:"F",title:"Junior Biomedical Engineer",country:"United Arab Emirates",type:"Full-time",category:"Biomedical Engineer",age:"Recently listed"},
+ {company:"Regional Hospital",logo:"RH",title:"Medical Equipment Technician",country:"Uganda",type:"Full-time",category:"Medical Equipment Technician",age:"Recently listed"}
+];
+const list=document.getElementById('jobList'), count=document.getElementById('jobCount');
+function render(items){list.innerHTML='';count.textContent=`${items.length} sample ${items.length===1?'listing':'listings'}`;if(!items.length){list.innerHTML='<p>No sample jobs match. Try another search.</p>';return}
+ items.forEach(j=>{const row=document.createElement('article');row.className='job-row';row.innerHTML=`<div class="company-logo">${j.logo}</div><div class="job-info"><b>${j.title}</b><small>${j.company}　·　⌖ ${j.country}</small></div><span class="tag">${j.type}</span><button class="btn primary apply" type="button">View job</button>`;row.querySelector('button').addEventListener('click',()=>alert('This is a sample listing. Live employer application links will be added after verified job-source integration.'));list.appendChild(row)})}
+function filter(){const q=document.getElementById('keyword').value.toLowerCase(),c=document.getElementById('country').value,t=document.getElementById('jobType').value;render(jobs.filter(j=>(!q||`${j.title} ${j.company} ${j.category}`.toLowerCase().includes(q))&&(!c||j.country===c)&&(!t||j.type===t)))}
+document.getElementById('searchBtn').addEventListener('click',filter);document.getElementById('keyword').addEventListener('keydown',e=>{if(e.key==='Enter')filter()});
+document.querySelectorAll('[data-category]').forEach(b=>b.addEventListener('click',()=>{document.getElementById('keyword').value=b.dataset.category;filter();document.getElementById('jobs').scrollIntoView({behavior:'smooth'})}));
+document.getElementById('menuToggle').addEventListener('click',()=>document.getElementById('mainNav').classList.toggle('open'));
+const modal=document.getElementById('modal'),title=document.getElementById('modalTitle'),desc=document.getElementById('modalDesc'),submit=document.getElementById('accountSubmit');
+document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>{const reg=b.dataset.open==='register';title.textContent=reg?'Create your account':'Welcome back';desc.textContent=reg?'Register to build your biomedical career profile.':'Sign in to manage your career profile.';submit.textContent=reg?'Register':'Login';document.getElementById('accountMsg').textContent='Demo only: connect Supabase authentication before launch.';modal.classList.add('show')}));
+document.getElementById('closeModal').addEventListener('click',()=>modal.classList.remove('show'));modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('show')});
+document.getElementById('accountForm').addEventListener('submit',e=>{e.preventDefault();document.getElementById('accountMsg').textContent='Form preview only. No account was created; backend authentication is not connected.'});
+document.getElementById('subscribe').addEventListener('submit',e=>{e.preventDefault();document.getElementById('subscribeMsg').textContent='Subscription preview only — email service not connected.'});
+render(jobs);
