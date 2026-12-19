@@ -36,7 +36,82 @@
   if(label&&title)label.style.display=title.textContent.toLowerCase().includes("create")?"block":"none";
   say("Supabase authentication is connected. Enter your details to continue.");
  }
- async function refreshSession(){
+
+ function ensureProfileUI(){
+  if(document.getElementById("careerhubProfile"))return;
+  const section=document.createElement("section");section.id="careerhubProfile";section.style.cssText="display:none;width:94%;max-width:1100px;margin:24px auto 40px";
+  section.innerHTML=`<style>
+  #careerhubProfile .profile-card{background:#fff;border:1px solid #e7e1f3;border-radius:16px;padding:22px;box-shadow:0 4px 16px #24105c08}
+  #careerhubProfile h2{margin:0 0 6px;color:#24105c}#careerhubProfile p{color:#77758d;font-size:13px}
+  #careerhubProfile form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+  #careerhubProfile label{font-size:12px;font-weight:800;color:#342064}
+  #careerhubProfile input,#careerhubProfile textarea{display:block;width:100%;padding:11px;border:1px solid #e7e1f3;border-radius:9px;margin-top:6px;font:inherit;color:#19123b}
+  #careerhubProfile textarea{min-height:78px;resize:vertical}#careerhubProfile .wide{grid-column:1/-1}
+  #careerhubProfile .profile-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+  #careerhubProfile .profile-status{font-size:12px;color:#4310a5}
+  @media(max-width:650px){#careerhubProfile form{grid-template-columns:1fr}#careerhubProfile .wide{grid-column:auto}}
+  </style><div class="profile-card"><div class="section-head"><div><span class="flame">✚</span><h2>My Profile</h2></div><button type="button" id="careerhubBack" class="btn outline">Back to Home</button></div>
+  <p>Complete your details once to build your biomedical career profile. Your information is visible only to your account unless you choose to share it.</p>
+  <form id="careerhubProfileForm">
+   <label>Full name<input name="full_name" autocomplete="name"></label><label>Phone number<input name="phone" autocomplete="tel"></label>
+   <label>Country<input name="country" autocomplete="country-name"></label><label>City<input name="city" autocomplete="address-level2"></label>
+   <label class="wide">Address<input name="address" autocomplete="street-address"></label>
+   <label class="wide">Professional headline<input name="headline" placeholder="e.g. Biomedical Engineer | Medical Equipment Service"></label>
+   <label>Highest qualification<input name="qualification" placeholder="Diploma / BSc / MSc"></label><label>College / University<input name="institution"></label>
+   <label>Graduation year<input name="graduation_year" inputmode="numeric"></label><label>Experience (years)<input name="experience_years" placeholder="e.g. 3"></label>
+   <label>Current / Previous Employer<input name="current_employer"></label><label>LinkedIn profile URL<input name="linkedin_url" type="url" placeholder="https://www.linkedin.com/in/..."></label>
+   <label class="wide">Technical Skills<textarea name="technical_skills" placeholder="ECG, patient monitors, ventilators, calibration, troubleshooting..."></textarea></label>
+   <label class="wide">Preferred Job Countries<textarea name="preferred_countries" placeholder="Uganda, UAE, Saudi Arabia, India..."></textarea></label>
+  </form>
+  <div class="profile-actions"><button type="button" id="careerhubSaveProfile" class="btn primary">Save Profile</button><label style="font-size:12px">Upload / Replace CV (PDF, max 5 MB)<input type="file" id="careerhubProfileCV" accept="application/pdf"></label><button type="button" id="careerhubUploadProfileCV" class="btn outline">Upload CV</button><button type="button" id="careerhubViewCV" class="btn outline" style="display:none">View Current CV</button></div>
+  <p id="careerhubProfileStatus" class="profile-status" aria-live="polite"></p></div>`;
+  document.querySelector("footer").before(section);
+  document.getElementById("careerhubBack").addEventListener("click",()=>{section.style.display="none";document.querySelector("main").style.display="";});
+  document.getElementById("careerhubSaveProfile").addEventListener("click",saveProfile);
+  document.getElementById("careerhubUploadProfileCV").addEventListener("click",uploadProfileCV);
+  document.getElementById("careerhubViewCV").addEventListener("click",viewCV);
+ }
+ function profileStatus(s){const el=document.getElementById("careerhubProfileStatus");if(el)el.textContent=s;}
+ async function openProfile(){
+  if(!user){say("Please log in to open your profile.");return;}
+  ensureProfileUI();document.querySelector("main").style.display="none";document.getElementById("careerhubProfile").style.display="block";
+  profileStatus("Loading your profile...");
+  const r=await client.from("profiles").select("*").eq("id",user.id).maybeSingle();
+  if(r.error){profileStatus("Could not load profile: "+r.error.message);return;}
+  const form=document.getElementById("careerhubProfileForm");
+  const fields=["full_name","phone","country","city","address","headline","qualification","institution","graduation_year","experience_years","current_employer","linkedin_url","technical_skills","preferred_countries"];
+  fields.forEach(k=>{if(form.elements[k])form.elements[k].value=(r.data&&r.data[k])||((k==="full_name")?(user.user_metadata&&user.user_metadata.full_name)||"":"");});
+  window.careerhubCvPath=r.data&&r.data.cv_path||null;
+  document.getElementById("careerhubViewCV").style.display=window.careerhubCvPath?"inline-block":"none";
+  profileStatus("You can update your details and save them here.");
+  window.scrollTo(0,0);
+ }
+ async function saveProfile(){
+  const form=document.getElementById("careerhubProfileForm");const data={id:user.id};
+  ["full_name","phone","country","city","address","headline","qualification","institution","graduation_year","experience_years","current_employer","linkedin_url","technical_skills","preferred_countries"].forEach(k=>data[k]=form.elements[k].value.trim());
+  const b=document.getElementById("careerhubSaveProfile");b.disabled=true;profileStatus("Saving profile...");
+  const r=await client.from("profiles").upsert(data,{onConflict:"id"});
+  b.disabled=false;profileStatus(r.error?"Save failed: "+r.error.message:"Profile saved successfully.");
+ }
+ async function uploadProfileCV(){
+  try{
+   const file=document.getElementById("careerhubProfileCV").files[0];
+   if(!file||file.type!=="application/pdf"||file.size>5242880)throw new Error("Choose a PDF CV smaller than 5 MB.");
+   const path=user.id+"/cv-"+Date.now()+".pdf";
+   const up=await client.storage.from("candidate-cvs").upload(path,file,{contentType:"application/pdf"});
+   if(up.error)throw up.error;
+   const saved=await client.from("profiles").update({cv_path:path}).eq("id",user.id);
+   if(saved.error)throw saved.error;
+   window.careerhubCvPath=path;document.getElementById("careerhubViewCV").style.display="inline-block";profileStatus("CV uploaded privately.");
+  }catch(e){profileStatus(e.message||"CV upload failed.");}
+ }
+ async function viewCV(){
+  if(!window.careerhubCvPath)return;
+  const r=await client.storage.from("candidate-cvs").createSignedUrl(window.careerhubCvPath,60);
+  if(r.error){profileStatus("Unable to open CV: "+r.error.message);return;}
+  window.open(r.data.signedUrl,"_blank","noopener");
+ }
+\n async function refreshSession(){
   const r=await client.auth.getSession();user=r.data&&r.data.session?r.data.session.user:null;
   const account=document.querySelector(".account");
   if(account&&user&&!document.getElementById("careerhubSignOut")){
@@ -78,7 +153,7 @@
  }
  function start(){
   if(!configured||!window.supabase){console.info("CareerHub preview mode: configure supabase-config.js to enable account and database features.");return;}
-  client=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);addFields();
+  client=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey);addFields();ensureProfileUI();
   const form=document.getElementById("accountForm");if(form)form.addEventListener("submit",accountSubmit,true);
   document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",toggleName));
   const title=document.getElementById("modalTitle");if(title)new MutationObserver(toggleName).observe(title,{childList:true,subtree:true,characterData:true});
