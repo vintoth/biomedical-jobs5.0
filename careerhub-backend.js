@@ -44,7 +44,7 @@
   }
  }
  async function accountSubmit(e){
-  e.preventDefault();const form=e.currentTarget;const email=form.querySelector('input[type="email"]').value.trim();
+  e.preventDefault();e.stopImmediatePropagation();const form=e.currentTarget;const email=form.querySelector('input[type="email"]').value.trim();
   const password=form.querySelector('input[type="password"]').value;const registering=document.getElementById("modalTitle").textContent.toLowerCase().includes("create");
   const button=document.getElementById("accountSubmit");button.disabled=true;
   try{
