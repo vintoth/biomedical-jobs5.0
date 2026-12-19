@@ -6,6 +6,12 @@
  let client=null,user=null;
  const msg=document.getElementById("accountMsg");
  function say(s){if(msg)msg.textContent=s;}
+ function showNotice(s){
+  let n=document.getElementById("careerhubNotice");
+  if(!n){n=document.createElement("div");n.id="careerhubNotice";n.setAttribute("role","status");n.style.cssText="position:fixed;z-index:99999;top:82px;right:18px;max-width:min(420px,calc(100vw - 36px));padding:14px 18px;border-radius:12px;background:#e9f8ef;color:#14532d;border:1px solid #b7e4c7;box-shadow:0 8px 28px #0002;font-weight:700;font-size:14px";document.body.appendChild(n);}
+  n.textContent="✓ "+s;n.style.display="block";
+  clearTimeout(window.__careerhubNoticeTimer);window.__careerhubNoticeTimer=setTimeout(()=>{n.style.display="none";},5500);
+ }
  function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
  function addFields(){}
  function toggleName(){
@@ -90,7 +96,7 @@
   data.preferred_countries=document.getElementById("careerhubPreferredCountries").value.trim();
   const b=document.getElementById("careerhubSaveProfile");b.disabled=true;profileStatus("Saving all profile details...");
   const r=await client.from("profiles").upsert(data,{onConflict:"id"});
-  b.disabled=false;profileStatus(r.error?"Save failed: "+r.error.message:"All profile details saved successfully.");
+  b.disabled=false;profileStatus(r.error?"Save failed: "+r.error.message:"All profile details saved successfully.");if(!r.error)showNotice("Profile details saved successfully.");
  }
  async function uploadAvatar(){
   try{
@@ -104,7 +110,7 @@
    window.careerhubAvatarPath=path;
    const signed=await client.storage.from("candidate-avatars").createSignedUrl(path,3600);
    if(!signed.error)document.getElementById("careerhubAvatarPreview").src=signed.data.signedUrl;
-   profileStatus("Profile photo uploaded successfully.");
+   profileStatus("Profile photo uploaded successfully.");showNotice("Profile photo uploaded successfully.");
   }catch(e){profileStatus(e.message||"Photo upload failed.");}
  }
  async function uploadProfileCV(){
@@ -116,7 +122,7 @@
    if(up.error)throw up.error;
    const saved=await client.from("profiles").update({cv_path:path}).eq("id",user.id);
    if(saved.error)throw saved.error;
-   window.careerhubCvPath=path;document.getElementById("careerhubViewCV").style.display="inline-block";profileStatus("CV uploaded privately.");
+   window.careerhubCvPath=path;document.getElementById("careerhubViewCV").style.display="inline-block";profileStatus("CV uploaded privately.");showNotice("CV uploaded successfully.");
   }catch(e){profileStatus(e.message||"CV upload failed.");}
  }
  async function viewCV(){
@@ -129,6 +135,7 @@
  async function refreshSession(){
   const r=await client.auth.getSession();user=r.data&&r.data.session?r.data.session.user:null;
   const account=document.querySelector(".account");
+  document.querySelectorAll('.account [data-open="login"],.account [data-open="register"]').forEach(el=>{el.style.display=user?"none":"";});
   if(account&&user&&!document.getElementById("careerhubMyProfile")){
    const p=document.createElement("button");p.id="careerhubMyProfile";p.className="btn outline";p.textContent="My Profile";
    p.addEventListener("click",openProfile);account.appendChild(p);
@@ -151,8 +158,14 @@
    if(registering){r=await client.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});}
    else r=await client.auth.signInWithPassword({email,password});
    if(r.error)throw r.error;
-   if(registering)say("Registration submitted. Check your email to confirm, then log in.");
-   else{say("Login successful.");await refreshSession();document.getElementById("modal").classList.remove("show");}
+   if(registering){
+    say("Registration successful! Your account details have been submitted. Please check your email and confirm your account before logging in.");
+    showNotice("Registration successful. Please confirm your email to activate your account.");
+    form.reset();
+   }else{
+    await refreshSession();document.getElementById("modal").classList.remove("show");
+    showNotice("Login successful. Welcome to BioMed CareerHub!");
+   }
   }catch(err){say(err.message||"Authentication failed.");}finally{button.disabled=false;}
  }
  async function loadJobs(){
