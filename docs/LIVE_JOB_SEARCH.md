@@ -26,3 +26,14 @@ Configure this schedule in Supabase Cron / Scheduled Edge Functions and store th
 - Search results can be incomplete, and upstream API availability/rate limits can change.
 - A listing disappearing from a feed is not proof that the vacancy closed. Expiry dates are conservative display controls, not employer confirmation.
 - Check each source's current API terms before changing usage volume or presentation.
+
+## Additional regional employer sources
+The public search function also checks these employer-owned career pages directly:
+- TBS India Telematic and Biomedical Services — dated India biomedical, hospital engineering, radiology QA and field-service vacancies.
+- Acer Biomedicals LLP — India medical-device and biomedical engineering roles; dated cards older than 120 days are excluded.
+- Sinoatrial Medical Technologies — current Chennai biomedical field sales/service opening.
+- Biomagna Med — UAE biomedical medical-equipment engineer opening.
+
+These pages are fetched at search time. Career-page listings are labelled with their employer as the source, link back to the employer's own page/application form, and remain `verified=false`. Some employers do not expose a per-vacancy application URL; in those cases the employer's career page is used. A page being listed as open is not a guarantee that the employer is still accepting applications, so applicants should confirm on the original page.
+
+The new employer-page connectors are included in `supabase/functions/job-search/index.ts`. After merging, redeploy the `job-search` Edge Function from the updated source. Daily sync will also collect these sources when the existing scheduled `mode=sync` job is configured.
