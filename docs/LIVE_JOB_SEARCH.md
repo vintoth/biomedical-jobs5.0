@@ -10,7 +10,7 @@
 ## Deployment
 1. Merge this branch into `main`.
 2. In Supabase SQL Editor, run `supabase/migrations/005_live_job_sources.sql`.
-3. Deploy the Edge Function folder `supabase/functions/job-search/index.ts` as a function named `job-search`.
+3. Deploy the Edge Function folder `supabase/functions/job-search/index.ts` as a function named `job-search`. The repository's `supabase/config.toml` disables gateway JWT verification for this function because the website uses a Supabase publishable key. The function itself allows public read-only search and requires the exact service-role bearer token for `mode=sync`.
    The Supabase Edge Function runtime provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; do not place the service-role key in the website or GitHub.
 4. Hard-refresh the GitHub Pages website (Ctrl+Shift+R).
 
