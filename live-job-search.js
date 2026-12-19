@@ -42,7 +42,7 @@
       let query=client.from("jobs").select("id,title,company_name,country,city,employment_type,category,application_url,source_url,source_name,source_job_id,published_at,expires_at,verified,description").eq("status","published").or("expires_at.is.null,expires_at.gt."+new Date().toISOString()).order("published_at",{ascending:false}).limit(60);
       const r=await query;
       if(!r.error){
-        const terms=q.toLowerCase().split(/\\s+/).filter(Boolean);
+        const terms=q.toLowerCase().split(/\s+/).filter(Boolean);
         stored=(r.data||[]).filter(j=>{
           const hay=[j.title,j.company_name,j.description,j.category].join(" ").toLowerCase();
           return terms.every(term=>hay.includes(term))&&(!country||(j.country||"").toLowerCase().includes(country.toLowerCase()))&&(!type||(j.employment_type||"").toLowerCase().includes(type.toLowerCase()));
