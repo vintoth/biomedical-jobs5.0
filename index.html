@@ -37,7 +37,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 </main>
 <script>
 const instruments={"^NSEI":"NIFTY 50","^NSEBANK":"BANK NIFTY","^BSESN":"SENSEX","RELIANCE.NS":"RELIANCE","HDFCBANK.NS":"HDFC BANK","ICICIBANK.NS":"ICICI BANK","INFY.NS":"INFOSYS","TCS.NS":"TCS","SBIN.NS":"STATE BANK OF INDIA","ITC.NS":"ITC","LT.NS":"LARSEN & TOUBRO","AXISBANK.NS":"AXIS BANK","KOTAKBANK.NS":"KOTAK MAHINDRA BANK","BHARTIARTL.NS":"BHARTI AIRTEL","TATAMOTORS.NS":"TATA MOTORS","MARUTI.NS":"MARUTI SUZUKI","SUNPHARMA.NS":"SUN PHARMA","TATASTEEL.NS":"TATA STEEL","HINDUNILVR.NS":"HINDUSTAN UNILEVER","BAJFINANCE.NS":"BAJAJ FINANCE","BAJAJFINSV.NS":"BAJAJ FINSERV","ADANIENT.NS":"ADANI ENTERPRISES","ADANIPORTS.NS":"ADANI PORTS","APOLLOHOSP.NS":"APOLLO HOSPITALS","ASIANPAINT.NS":"ASIAN PAINTS","BAJAJ-AUTO.NS":"BAJAJ AUTO","BEL.NS":"BHARAT ELECTRONICS","CIPLA.NS":"CIPLA","COALINDIA.NS":"COAL INDIA","DRREDDY.NS":"DR REDDYS","EICHERMOT.NS":"EICHER MOTORS","GRASIM.NS":"GRASIM","HCLTECH.NS":"HCL TECHNOLOGIES","HDFCLIFE.NS":"HDFC LIFE","HEROMOTOCO.NS":"HERO MOTOCORP","HINDALCO.NS":"HINDALCO","JSWSTEEL.NS":"JSW STEEL","M&M.NS":"MAHINDRA & MAHINDRA","NESTLEIND.NS":"NESTLE INDIA","NTPC.NS":"NTPC","ONGC.NS":"ONGC","POWERGRID.NS":"POWER GRID","SBILIFE.NS":"SBI LIFE","SHRIRAMFIN.NS":"SHRIRAM FINANCE","TATACONSUM.NS":"TATA CONSUMER","TECHM.NS":"TECH MAHINDRA","TITAN.NS":"TITAN","TRENT.NS":"TRENT","ULTRACEMCO.NS":"ULTRATECH CEMENT","WIPRO.NS":"WIPRO","JIOFIN.NS":"JIO FINANCIAL"};
-let current="^NSEI",lastData=null;
+let current="^NSEI",lastData=null,currentPlan=null,lastLevelAlert="";
 const $=id=>document.getElementById(id);
 const DATA_PROXY="https://proxy.cors.dev/";
 async function marketChart(symbol,range,interval){
@@ -55,6 +55,18 @@ function rsi(a){if(a.length<15)return null;let gains=0,losses=0;for(let i=a.leng
 function money(v){return new Intl.NumberFormat("en-IN",{maximumFractionDigits:2}).format(v)}
 function draw(values){const c=$("chart"),w=c.clientWidth,h=c.clientHeight,dpr=window.devicePixelRatio||1;c.width=w*dpr;c.height=h*dpr;const ctx=c.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);if(!values.length)return;const lo=Math.min(...values),hi=Math.max(...values),pad=(hi-lo)*.12||1;ctx.strokeStyle="#293d56";ctx.lineWidth=1;for(let i=1;i<4;i++){let y=h*i/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.beginPath();values.forEach((v,i)=>{const x=i*w/(values.length-1||1),y=h-((v-(lo-pad))/(hi-lo+2*pad))*h*.88-h*.06;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.strokeStyle=values.at(-1)>=values[0]?"#49d6a0":"#ff7887";ctx.lineWidth=2.5;ctx.stroke()}
 
+function drawLiveIntraday(d){
+ const cv=$("detailChart"),q=d.indicators.quote[0],o=q.open||[],h=q.high||[],l=q.low||[],c=q.close||[],ts=d.timestamp||[];
+ const rows=[];for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite))rows.push({o:o[i],h:h[i],l:l[i],c:c[i],t:ts[i]});
+ if(!rows.length)return;const w=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;cv.width=w*dpr;cv.height=H*dpr;const x=cv.getContext("2d");x.scale(dpr,dpr);x.clearRect(0,0,w,H);
+ const visible=rows.slice(-100),levels=currentPlan||{},vals=visible.flatMap(z=>[z.h,z.l]).concat([levels.be,levels.bsl,levels.bt1,levels.se,levels.ssl,levels.st1].filter(Number.isFinite));
+ let mn=Math.min(...vals),mx=Math.max(...vals),pad=(mx-mn)*.1||1;mn-=pad;mx+=pad;const Y=v=>H-((v-mn)/(mx-mn))*H,step=w/visible.length;
+ x.strokeStyle="#293d56";for(let j=1;j<5;j++){x.beginPath();x.moveTo(0,H*j/5);x.lineTo(w,H*j/5);x.stroke();}
+ visible.forEach((z,i)=>{const xx=i*step+step/2,col=z.c>=z.o?"#49d6a0":"#ff7887";x.strokeStyle=col;x.fillStyle=col;x.beginPath();x.moveTo(xx,Y(z.h));x.lineTo(xx,Y(z.l));x.stroke();x.fillRect(xx-Math.max(1,step*.25),Y(Math.max(z.o,z.c)),Math.max(2,step*.5),Math.max(1,Y(Math.min(z.o,z.c))-Y(Math.max(z.o,z.c))));});
+ const latest=visible.at(-1).c,lines=[["BUY ENTRY",levels.be,"#49d6a0"],["BUY SL",levels.bsl,"#b4e8d4"],["BUY T1",levels.bt1,"#49d6a0"],["SELL ENTRY",levels.se,"#ff7887"],["SELL SL",levels.ssl,"#ffc1c8"],["SELL T1",levels.st1,"#ff7887"],["LIVE",latest,"#f4c36a"]];
+ lines.forEach(([label,v,col])=>{if(!Number.isFinite(v))return;const yy=Y(v);x.setLineDash([4,4]);x.strokeStyle=col;x.beginPath();x.moveTo(0,yy);x.lineTo(w,yy);x.stroke();x.setLineDash([]);x.fillStyle=col;x.font="10px system-ui";x.fillText(label+" "+money(v),5,Math.max(11,yy-3));});
+ $("detailMeta").textContent="LIVE 1-minute candles · "+new Date(visible.at(-1).t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST · "+visible.length+" bars shown";
+}
 function renderInstrumentDetail(data,symbol){
  const q=data.indicators.quote[0],o=q.open||[],h=q.high||[],l=q.low||[],c=q.close||[];
  const rows=[];for(let i=Math.max(0,c.length-65);i<c.length;i++)if([o[i],h[i],l[i],c[i]].every(Number.isFinite))rows.push({o:o[i],h:h[i],l:l[i],c:c[i]});
@@ -62,7 +74,7 @@ function renderInstrumentDetail(data,symbol){
  const tr=[];for(let i=1;i<rows.length;i++)tr.push(Math.max(rows[i].h-rows[i].l,Math.abs(rows[i].h-rows[i-1].c),Math.abs(rows[i].l-rows[i-1].c)));
  const atr=tr.slice(-14).reduce((a,b)=>a+b,0)/Math.max(1,tr.slice(-14).length);
  const high=Math.max(...rows.slice(-20).map(x=>x.h)),low=Math.min(...rows.slice(-20).map(x=>x.l));
- const be=high+atr*.05,bsl=be-atr,bt1=be+atr,bt2=be+2*atr,se=low-atr*.05,ssl=se+atr,st1=se-atr,st2=se-2*atr;
+ const be=high+atr*.05,bsl=be-atr,bt1=be+atr,bt2=be+2*atr,se=low-atr*.05,ssl=se+atr,st1=se-atr,st2=se-2*atr;currentPlan={be,bsl,bt1,bt2,se,ssl,st1,st2};
  $("detailTitle").textContent=(instruments[symbol]||symbol)+" · "+symbol;
  $("detailMeta").textContent="Last daily close "+money(rows.at(-1).c)+" · 20-session breakout · ATR(14) "+money(atr);
  $("detailFreshness").textContent="Historical candles · intraday quote separate";
@@ -128,6 +140,10 @@ async function refreshLiveQuote(symbol){
  $("price").textContent=(meta.currency?meta.currency+" ":"")+money(latest);
  $("asof").textContent="Latest available 1-minute bar: "+new Date(stamp*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST · "+(ageMinutes<2?"under 2 min old":Math.round(ageMinutes)+" min old");
  if(pct!==null){$("change").textContent=(pct>=0?"+":"")+pct.toFixed(2)+"%";$("change").className=pct>=0?"up":"down";}
+ drawLiveIntraday(d);
+ const levels=currentPlan||{};
+ const crossed=latest>=levels.be?"BUY breakout level reached":latest<=levels.se?"SELL breakdown level reached":"";
+ if(crossed&&crossed!==lastLevelAlert){lastLevelAlert=crossed;$("detailFreshness").textContent="ALERT · "+crossed;$("detailFreshness").className="tag warn";}else if(!crossed){lastLevelAlert="";$("detailFreshness").textContent="Live 1-minute candle update";$("detailFreshness").className="tag";}
  const stale=ageMinutes>20;
  $("connection").textContent=stale?"LAST BAR · "+Math.round(ageMinutes)+" MIN OLD":"YAHOO 1-MIN BAR · "+new Date(stamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"});
  $("connection").style.borderColor=stale?"#8b6330":"";
@@ -137,7 +153,8 @@ async function refreshLiveQuote(symbol){
 }
 async function load(symbol){current=symbol;$("connection").textContent="FETCHING MARKET DATA";$("dataTag").textContent="Loading";$("error").textContent="";$("price").textContent="—";$("bias").textContent="—";document.querySelectorAll(".tabs button").forEach(b=>{b.classList.toggle("active",b.dataset.symbol===symbol);b.classList.toggle("secondary",b.dataset.symbol!==symbol)});try{const result=await marketChart(symbol,$("range").value,"1d");if(!result.indicators||!result.indicators.quote||!result.indicators.quote[0].close)throw new Error("No price history returned for this symbol.");analyse(result,symbol);$("connection").textContent="YAHOO CHART · PROXY CONNECTED";$("chartCaption").textContent="Daily historical bars · latest available session "+new Date(result.timestamp.at(-1)*1000).toLocaleString()+" · intraday quote refreshed separately.";refreshLiveQuote(symbol).catch(e=>{$("connection").textContent="INTRADAY QUOTE UNAVAILABLE";$("dataTag").textContent="Daily history only";$("dataTag").className="tag warn";$("asof").textContent="Intraday quote unavailable: "+e.message;});}catch(e){$("connection").textContent="DATA SOURCE UNAVAILABLE";$("dataTag").textContent="No data";$("dataTag").className="tag warn";$("error").textContent="Could not load "+symbol+": "+e.message+". Try again later or verify the symbol. No demo price has been substituted."; $("explain").textContent="Analysis is paused until valid market data is available.";}}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>load(b.dataset.symbol)));$("analyse").addEventListener("click",()=>load($("symbolInput").value.trim().toUpperCase()));$("symbolInput").addEventListener("keydown",e=>{if(e.key==="Enter")load($("symbolInput").value.trim().toUpperCase())});$("range").addEventListener("change",()=>load(current));
-setInterval(()=>{if(current)refreshLiveQuote(current).catch(e=>{$("connection").textContent="QUOTE REFRESH FAILED";$("dataTag").textContent="Last quote retained";$("dataTag").className="tag warn";$("asof").textContent="Refresh failed: "+e.message+" · showing last successfully loaded quote.";});},60000);
+setInterval(()=>{if(current)refreshLiveQuote(current).catch(e=>{$("connection").textContent="QUOTE REFRESH FAILED";$("dataTag").textContent="Last quote retained";$("dataTag").className="tag warn";$("asof").textContent="Refresh failed: "+e.message+" · showing last successfully loaded quote.";});},20000);
+setInterval(()=>{watch().catch(()=>{});},60000);
 async function watch(){const list=["^NSEI","^NSEBANK","^BSESN"];const rows=await Promise.all(list.map(async s=>{try{const d=await marketChart(s,"5d","1d"),c=d.indicators.quote[0].close.filter(v=>v!==null),p=c.at(-1),prev=c.at(-2),ch=prev?(p-prev)/prev*100:0;return "<tr><td><b>"+instruments[s]+"</b><div class='small'>"+s+"</div></td><td>"+(d.meta.currency||"")+" "+money(p)+"</td><td class='"+(ch>=0?"up":"down")+"'>"+(ch>=0?"+":"")+ch.toFixed(2)+"%</td><td>Click Analyse for full indicators</td><td><button data-pick='"+s+"'>Open</button></td></tr>"}catch(e){return "<tr><td><b>"+instruments[s]+"</b></td><td colspan='4' class='small'>Data temporarily unavailable</td></tr>"}}));$("watchlist").innerHTML=rows.join("");document.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>load(b.dataset.pick)))}
 
 async function scanOpportunities(){
