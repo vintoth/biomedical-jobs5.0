@@ -84,10 +84,10 @@ function drawLiveIntraday(d){
  const w=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;cv.width=w*dpr;cv.height=H*dpr;
  const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,H);
  // Ten-minute timeline: five minutes of observed one-minute candles, then five minutes of scenario.
- const actual=rows.slice(-5),last=actual.at(-1),levels=currentPlan||{},fc=fiveMinutePlan||{};
+ const actual=rows.slice(-5),last=actual.at(-1),levels=currentPlan||{},fc=fiveMinutePlan||{},ageMinutes=Math.max(0,(Date.now()/1000-last.t)/60),fresh=ageMinutes<=2;
  const all=actual.flatMap(z=>[z.h,z.l]).concat([fc.upLow,fc.upHigh,fc.downLow,fc.downHigh,fc.buyTrigger,fc.sellTrigger].filter(Number.isFinite));
  let mn=Math.min(...all),mx=Math.max(...all),pad=Math.max((mx-mn)*.22,(last.c||1)*.0005,.02);mn-=pad;mx+=pad;
- const left=72,right=12,top=24,bottom=46,plotW=w-left-right,plotH=H-top-bottom;
+ const left=72,right=12,top=24,bottom=46,plotW=w-left-right,plotH=H-top-bottom-24,volumeY=top+plotH+3,volumeH=18;
  const split=left+plotW*.5,actualW=plotW*.5,forecastW=plotW*.5;
  const YY=v=>top+(1-(v-mn)/(mx-mn))*plotH;
  x.fillStyle="#0b1725";x.fillRect(0,0,w,H);
@@ -111,13 +111,14 @@ function drawLiveIntraday(d){
   x.strokeStyle=col;x.fillStyle=col;x.lineWidth=2.2;x.beginPath();x.moveTo(xx,YY(z.h));x.lineTo(xx,YY(z.l));x.stroke();
   const bodyTop=YY(Math.max(z.o,z.c)),bodyBottom=YY(Math.min(z.o,z.c));x.fillRect(xx-candleW/2,bodyTop,candleW,Math.max(2,bodyBottom-bodyTop));
  });
+ const vols=actual.map(z=>Number.isFinite(z.v)?z.v:0),vmax=Math.max(1,...vols);x.fillStyle="#9aacc2";x.font="9px system-ui";x.textAlign="left";x.fillText("VOL",left+3,volumeY+10);actual.forEach((z,i)=>{const xx=left+i*step+step/2,v=Number.isFinite(z.v)?z.v:0,bh=v/vmax*volumeH;x.fillStyle=z.c>=z.o?"rgba(73,214,160,.72)":"rgba(255,120,135,.72)";x.fillRect(xx-candleW/2,volumeY+volumeH-bh,candleW,Math.max(1,bh));});
  // Current price reference continues into the forecast section.
  const liveY=YY(last.c);x.setLineDash([5,4]);x.strokeStyle="#f4c36a";x.lineWidth=1.4;x.beginPath();x.moveTo(left,liveY);x.lineTo(w-right,liveY);x.stroke();x.setLineDash([]);
- x.fillStyle="#f4c36a";x.font="bold 10px system-ui";x.fillText("LIVE "+money(last.c),left+5,Math.max(top+11,liveY-5));
+ x.fillStyle="#f4c36a";x.font="bold 10px system-ui";x.fillText((fresh?"LATEST ":"STALE ")+money(last.c),left+5,Math.max(top+11,liveY-5));
  // Divider between actual and forecast.
  x.setLineDash([4,4]);x.strokeStyle="#d5deea";x.lineWidth=1.3;x.beginPath();x.moveTo(split,top);x.lineTo(split,top+plotH);x.stroke();x.setLineDash([]);
  x.fillStyle="#c0ccda";x.font="bold 11px system-ui";x.textAlign="center";
- x.fillText("LIVE · FIRST 5 MIN",left+actualW/2,top+14);
+ x.fillText((fresh?"LATEST":"STALE")+" · FIRST 5 MIN",left+actualW/2,top+14);
  x.fillText("POSSIBLE NEXT 5 MIN",split+forecastW/2,top+14);
  // BUY/SELL trigger markers are drawn inside the forecast half only.
  const trigger=(label,v,col)=>{if(!Number.isFinite(v)||v<mn||v>mx)return;const yy=YY(v);x.setLineDash([3,4]);x.strokeStyle=col;x.beginPath();x.moveTo(split,yy);x.lineTo(w-right,yy);x.stroke();x.setLineDash([]);x.fillStyle=col;x.font="bold 10px system-ui";x.textAlign="left";x.fillText(label+" "+money(v),split+6,Math.max(top+12,yy-4));};
@@ -130,7 +131,7 @@ function drawLiveIntraday(d){
  }
  x.textAlign="left";
  $("detailMeta").textContent="10-minute view · first 5 min = actual 1-minute OHLC candles · next 5 min = estimated scenario zones · current O "+money(last.o)+" H "+money(last.h)+" L "+money(last.l)+" C "+money(last.c);
- $("detailFreshness").textContent="LIVE BAR · "+new Date(last.t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";
+ $("detailFreshness").textContent=(fresh?"LATEST 1-MIN BAR · ":"STALE BAR · ")+new Date(last.t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST · "+Math.round(ageMinutes)+" min old";$("detailFreshness").className=fresh?"tag":"tag warn";
 }
 function renderInstrumentDetail(data,symbol){
  const q=data.indicators.quote[0],o=q.open||[],h=q.high||[],l=q.low||[],c=q.close||[];
@@ -200,7 +201,7 @@ function updateFiveMinuteForecast(d,stamp,ageMinutes){
  const q=d?.indicators?.quote?.[0],o=q?.open||[],h=q?.high||[],l=q?.low||[],c=q?.close||[],ts=d?.timestamp||[];
  const rows=[];
  for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite)&&c[i]>0)rows.push({o:o[i],h:h[i],l:l[i],c:c[i],t:ts[i]});
- if(rows.length<8||ageMinutes>5){
+ if(rows.length<8||ageMinutes>2){
   fiveMinutePlan=null;
   status.textContent=ageMinutes>5?"STALE DATA":"Need 8 fresh 1m candles";status.className="tag warn";
   ["forecastCurrent","forecastUpRange","forecastDownRange","forecastBuyEntry","forecastBuySL","forecastBuyTarget","forecastSellEntry","forecastSellSL","forecastSellTarget"].forEach(id=>$(id).textContent="—");
