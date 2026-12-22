@@ -298,7 +298,7 @@ function demoSignal(allRows,analysisRows){
 async function demoStart(){
  const btn=$("demoStart");if(btn.disabled)return;btn.disabled=true;
  try{
-  if(!indianSessionState())throw Error("INDIAN MARKET CLOSED · Demo needs fresh market candles. Try during NSE hours (9:15 AM–3:30 PM IST, trading days).");
+  if(!indianSessionState())throw Error("INDIAN MARKET CLOSED · Demo needs fresh market candles. Try during NSE hours (9:15 AM–3:30 PM IST, trading days).");const istParts=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).reduce((o,x)=>(o[x.type]=x.value,o),{});if(Number(istParts.hour)*60+Number(istParts.minute)>920)throw Error("LESS THAN 10 MINUTES LEFT IN MARKET · Demo was not started. Start before 3:20 PM IST.");
   const symbol=current||"^NSEI",q=await refreshLiveQuote(symbol);
   if(q.stale||q.ageMinutes>2)throw Error("FRESH 1-MINUTE DATA NOT AVAILABLE · Demo has not started. No stale price will be used.");
   const start=Date.now();demoSession={active:true,completed:false,symbol,startMs:start,endMs:start+10*60000,analysisEndMs:start+5*60000,phase:"ANALYSING · FIRST 5 MIN",points:[],entry:null,stop:null,target:null,exit:null,direction:null,status:"ANALYSING",lastStamp:null};demoSave();demoRender();
