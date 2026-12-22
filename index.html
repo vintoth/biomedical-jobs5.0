@@ -357,8 +357,14 @@ function demoClock(){if(demoSession?.active){if(Date.now()>=demoSession.endMs){d
 $("demoStart")?.addEventListener("click",demoStart);$("demoStop")?.addEventListener("click",()=>demoFinish("USER STOP"));
 demoLoad();setInterval(demoClock,1000);
 
+// Background candle-pattern matcher; pattern explanations stay off the main UI.
+const CANDLE_MEMORY_KEY="aiTradingCandleMemoryV1";
+function candleShape(rows){return rows.map(z=>{const span=Math.max(z.h-z.l,Math.abs(z.c-z.o)*.25,1e-7);return {dir:z.c>z.o?1:z.c<z.o?-1:0,body:Math.abs(z.c-z.o)/span,upper:(z.h-Math.max(z.o,z.c))/span,lower:(Math.min(z.o,z.c)-z.l)/span,range:span/Math.max(Math.abs(z.c),1e-6)};});}
+function patternDistance(a,b){if(!a||!b||a.length!==b.length)return Infinity;let d=0;for(let i=0;i<a.length;i++)d+=Math.abs(a[i].dir-b[i].dir)*.28+Math.abs(a[i].body-b[i].body)*.22+Math.abs(a[i].upper-b[i].upper)*.18+Math.abs(a[i].lower-b[i].lower)*.18+Math.min(1,Math.abs(a[i].range-b[i].range)*30)*.14;return d/a.length;}
+function runBackgroundCandleIntelligence(symbol,data){try{const q=data?.indicators?.quote?.[0],o=q?.open||[],h=q?.high||[],l=q?.low||[],c=q?.close||[],ts=data?.timestamp||[];const rows=[];for(let i=0;i<Math.min(o.length,h.length,l.length,c.length,ts.length);i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite))rows.push({o:o[i],h:h[i],l:l[i],c:c[i],t:ts[i]});if(rows.length<12)return null;const current=candleShape(rows.slice(-4)),matches=[];for(let i=4;i<rows.length-5;i++){const distance=patternDistance(current,candleShape(rows.slice(i-4,i)));if(distance<=.19){const base=rows[i-1].c,after=rows[i+4].c;if(base>0)matches.push({distance,move:(after/base-1)*100,stamp:rows[i-1].t});}}matches.sort((a,b)=>a.distance-b.distance);const best=matches.slice(0,30),up=best.filter(x=>x.move>0).length,down=best.filter(x=>x.move<0).length,avg=best.length?best.reduce((a,x)=>a+x.move,0)/best.length:null;const memory=JSON.parse(localStorage.getItem(CANDLE_MEMORY_KEY)||"{}");memory[symbol]={lastStamp:rows.at(-1).t,checkedAt:Date.now(),barsAvailable:rows.length,similarCases:best.length,upCases:up,downCases:down,averageNext5mPct:avg};localStorage.setItem(CANDLE_MEMORY_KEY,JSON.stringify(memory));window.aiCandleBackground={symbol,matchedPatterns:best.length,upCount:up,downCount:down,averageNext5mPct:avg,checkedAt:Date.now(),sourceBars:rows.length};return window.aiCandleBackground;}catch(e){return null;}}
 async function refreshLiveQuote(symbol){
  const d=await marketChart(symbol,"1d","1m");
+ runBackgroundCandleIntelligence(symbol,d);
  const q=d.indicators.quote[0],cl=q.close||[],ts=d.timestamp||[];
  let index=-1;for(let i=cl.length-1;i>=0;i--){if(Number.isFinite(cl[i])&&Number.isFinite(ts[i])){index=i;break;}}
  if(index<0)throw Error("No timestamped intraday quote");
