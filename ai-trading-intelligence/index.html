@@ -12,7 +12,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 <section class="hero"><div><h2>Indian market dashboard</h2><p>NIFTY 50, BANK NIFTY and SENSEX first. Global markets are optional.</p></div><div class="controls"><input id="symbolInput" value="^NSEI" aria-label="Yahoo Finance symbol" placeholder="Symbol"><select id="range"><option value="1mo">1 month</option><option value="3mo">3 months</option><option value="6mo">6 months</option><option value="1y">1 year</option><option value="6y" selected>6 years · candle study</option></select><button id="analyse">Analyse</button></div></section>
 <nav class="tabs" aria-label="Indian market indices"><button class="active" data-symbol="^NSEI">NIFTY 50</button><button class="secondary" data-symbol="^NSEBANK">BANK NIFTY</button><button class="secondary" data-symbol="^BSESN">SENSEX</button><button class="secondary" data-symbol="RELIANCE.NS">RELIANCE</button><button class="secondary" data-symbol="HDFCBANK.NS">HDFC BANK</button><button class="secondary" data-symbol="TCS.NS">TCS</button></nav>
 <section class="section card"><h3 style="margin:0 0 10px">All market segments · India priority</h3><div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div><b>Cash & indices</b><p class="small">NIFTY 50 · BANK NIFTY · SENSEX · NSE stocks</p></div><div><b>Futures</b><p class="small">NSE Futures · contract-wise expiry</p></div><div><b>Options</b><p class="small">NIFTY · BANK NIFTY · SENSEX option chains</p></div><div><b>Commodities</b><p class="small">MCX · MCX Options</p></div><div><b>Pre-market</b><p class="small">GIFT NIFTY</p></div><div><b>Crypto · Optional</b><p class="small">Crypto currencies</p></div><div><b>International · Optional</b><p class="small">International markets</p></div><div><b>US Stocks · Optional</b><p class="small">US-listed equities</p></div></div><p class="small">Contract-level live options, futures and MCX feeds are not connected yet; unavailable data will not be fabricated.</p></section>
-<section class="section card"><div class="chart-head"><div><h3 style="margin:0">Top opportunities · evidence-based ranking</h3><p class="small">Ranks instruments by available technical evidence, not profit probability.</p></div><span class="tag warn">No 90% profit guarantee</span></div><div class="watch"><table class="table"><thead><tr><th>Rank</th><th>Instrument</th><th>Setup score</th><th>Direction</th><th>Risk</th><th>Data</th></tr></thead><tbody id="opportunities"><tr><td colspan="6" class="small">Scanning available data…</td></tr></tbody></table></div><p class="small">Setup score is not a win probability. Options/futures ranking waits for verified contract price, volume and open-interest data.</p></section>
+<section class="section card"><div class="chart-head"><div><h3 style="margin:0">Top opportunities · evidence-based ranking</h3><p class="small">Scans a broad India-first liquid-stock watch universe. Setup score is a technical filter, not profit probability.</p></div><span class="tag warn">No 90% profit guarantee</span></div><div class="watch"><table class="table"><thead><tr><th>Rank</th><th>Instrument</th><th>Setup score</th><th>Direction</th><th>Risk</th><th>Data</th></tr></thead><tbody id="opportunities"><tr><td colspan="6" class="small">Scanning available data…</td></tr></tbody></table></div><p class="small">Setup score is not a win probability. Options/futures ranking waits for verified contract price, volume and open-interest data.</p></section>
 <section class="grid">
 <div class="card metric"><span class="label">Selected market</span><strong id="name">NIFTY 50</strong><span class="small" id="symbol">^NSEI</span></div>
 <div class="card metric"><span class="label">Latest available close</span><strong id="price">—</strong><span class="small" id="asof">Waiting for data</span></div>
@@ -34,7 +34,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 <div class="foot"><b>Free-data and risk note:</b> This version requests public Yahoo Finance chart data without a paid API key. Availability, CORS access, symbol coverage, delay and rate limits are controlled by the provider and may change. If data cannot load, the page will say so rather than invent prices. No broker connection or order execution. Technical signals are educational, not financial advice.</div>
 </main>
 <script>
-const instruments={"^NSEI":"NIFTY 50","^NSEBANK":"BANK NIFTY","^BSESN":"SENSEX","RELIANCE.NS":"RELIANCE","HDFCBANK.NS":"HDFC BANK","TCS.NS":"TCS"};
+const instruments={"^NSEI":"NIFTY 50","^NSEBANK":"BANK NIFTY","^BSESN":"SENSEX","RELIANCE.NS":"RELIANCE","HDFCBANK.NS":"HDFC BANK","ICICIBANK.NS":"ICICI BANK","INFY.NS":"INFOSYS","TCS.NS":"TCS","SBIN.NS":"STATE BANK OF INDIA","ITC.NS":"ITC","LT.NS":"LARSEN & TOUBRO","AXISBANK.NS":"AXIS BANK","KOTAKBANK.NS":"KOTAK MAHINDRA BANK","BHARTIARTL.NS":"BHARTI AIRTEL","TATAMOTORS.NS":"TATA MOTORS","MARUTI.NS":"MARUTI SUZUKI","SUNPHARMA.NS":"SUN PHARMA","TATASTEEL.NS":"TATA STEEL","HINDUNILVR.NS":"HINDUSTAN UNILEVER","BAJFINANCE.NS":"BAJAJ FINANCE","BAJAJFINSV.NS":"BAJAJ FINSERV","ADANIENT.NS":"ADANI ENTERPRISES","ADANIPORTS.NS":"ADANI PORTS","APOLLOHOSP.NS":"APOLLO HOSPITALS","ASIANPAINT.NS":"ASIAN PAINTS","BAJAJ-AUTO.NS":"BAJAJ AUTO","BEL.NS":"BHARAT ELECTRONICS","CIPLA.NS":"CIPLA","COALINDIA.NS":"COAL INDIA","DRREDDY.NS":"DR REDDYS","EICHERMOT.NS":"EICHER MOTORS","GRASIM.NS":"GRASIM","HCLTECH.NS":"HCL TECHNOLOGIES","HDFCLIFE.NS":"HDFC LIFE","HEROMOTOCO.NS":"HERO MOTOCORP","HINDALCO.NS":"HINDALCO","JSWSTEEL.NS":"JSW STEEL","M&M.NS":"MAHINDRA & MAHINDRA","NESTLEIND.NS":"NESTLE INDIA","NTPC.NS":"NTPC","ONGC.NS":"ONGC","POWERGRID.NS":"POWER GRID","SBILIFE.NS":"SBI LIFE","SHRIRAMFIN.NS":"SHRIRAM FINANCE","TATACONSUM.NS":"TATA CONSUMER","TECHM.NS":"TECH MAHINDRA","TITAN.NS":"TITAN","TRENT.NS":"TRENT","ULTRACEMCO.NS":"ULTRATECH CEMENT","WIPRO.NS":"WIPRO","JIOFIN.NS":"JIO FINANCIAL"};
 let current="^NSEI",lastData=null;
 const $=id=>document.getElementById(id);
 function sma(a,n){if(a.length<n)return null;return a.slice(-n).reduce((x,y)=>x+y,0)/n}
@@ -91,29 +91,45 @@ document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",
 async function watch(){const list=["^NSEI","^NSEBANK","^BSESN"];const rows=await Promise.all(list.map(async s=>{try{const u="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(s)+"?range=5d&interval=1d";const r=await fetch(u);if(!r.ok)throw Error();const j=await r.json(),d=j.chart.result[0],c=d.indicators.quote[0].close.filter(v=>v!==null),p=c.at(-1),prev=c.at(-2),ch=prev?(p-prev)/prev*100:0;return "<tr><td><b>"+instruments[s]+"</b><div class='small'>"+s+"</div></td><td>"+(d.meta.currency||"")+" "+money(p)+"</td><td class='"+(ch>=0?"up":"down")+"'>"+(ch>=0?"+":"")+ch.toFixed(2)+"%</td><td>Click Analyse for full indicators</td><td><button data-pick='"+s+"'>Open</button></td></tr>"}catch(e){return "<tr><td><b>"+instruments[s]+"</b></td><td colspan='4' class='small'>Data temporarily unavailable</td></tr>"}}));$("watchlist").innerHTML=rows.join("");document.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>load(b.dataset.pick)))}
 
 async function scanOpportunities(){
- const symbols=["^NSEI","^NSEBANK","^BSESN","RELIANCE.NS","HDFCBANK.NS","TCS.NS","ICICIBANK.NS","INFY.NS","SBIN.NS","ITC.NS","LT.NS","AXISBANK.NS","KOTAKBANK.NS","BHARTIARTL.NS","TATAMOTORS.NS","MARUTI.NS","SUNPHARMA.NS","TATASTEEL.NS","HINDUNILVR.NS","BAJFINANCE.NS"];
- const rows=await Promise.all(symbols.map(async symbol=>{
-  try{
-   const u="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range=6y&interval=1d";
-   const response=await fetch(u);if(!response.ok)throw Error("provider unavailable");
-   const json=await response.json(),d=json.chart.result[0],closes=(d.indicators.quote[0].close||[]).filter(v=>v!==null);
-   if(closes.length<50)throw Error("insufficient history");
-   const last=closes.at(-1),a20=sma(closes,20),a50=sma(closes,50),rv=rsi(closes);
-   let score=0,checks=0;
-   if(a20!==null){checks++;if(last>a20)score++}
-   if(a50!==null){checks++;if(last>a50)score++}
-   if(rv!==null){checks++;if(rv>=50&&rv<=68)score++;else if(rv<35||rv>75)score--}
-   const recent=closes.at(-1)-closes.at(-6);checks++;if(recent>0)score++;
-   const pct=checks?Math.round(Math.max(0,Math.min(100,(score+1)/(checks+1)*100))):0;
-   const direction=score>=2?"Bullish":score<=0?"Bearish":"Neutral";
-   const risk=(rv!==null&&(rv>70||rv<30))?"High":(last<a50?"Elevated":"Moderate");
-   return {symbol,name:instruments[symbol]||symbol,score:pct,direction,risk,ok:true};
-  }catch(e){return {symbol,name:instruments[symbol]||symbol,ok:false}}
- }));
- rows.sort((a,b)=>(b.ok?b.score:-1)-(a.ok?a.score:-1));
- $("opportunities").innerHTML=rows.map((r,i)=>r.ok?
-  "<tr><td>#"+(i+1)+"</td><td><b>"+r.name+"</b></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>History loaded</td></tr>":
-  "<tr><td>—</td><td>"+r.name+"</td><td colspan='4' class='small'>No data · not ranked</td></tr>").join("");
+ const symbols=Object.keys(instruments);
+ const results=[];
+ for(let start=0;start<symbols.length;start+=5){
+  const batch=symbols.slice(start,start+5);
+  const found=await Promise.all(batch.map(async symbol=>{
+   try{
+    const u="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range=6mo&interval=1d";
+    const response=await fetch(u);if(!response.ok)throw Error("provider unavailable");
+    const json=await response.json(),d=json.chart&&json.chart.result&&json.chart.result[0];
+    if(!d||!d.indicators||!d.indicators.quote)throw Error("no OHLC data");
+    const q=d.indicators.quote[0],closes=(q.close||[]).filter(Number.isFinite),vol=(q.volume||[]).filter(Number.isFinite);
+    if(closes.length<55)throw Error("less than 55 daily closes");
+    const last=closes.at(-1),a20=sma(closes,20),a50=sma(closes,50),rv=rsi(closes);
+    const m5=(last/closes.at(-6)-1)*100,m20=(last/closes.at(-21)-1)*100;
+    const v20=vol.length>=20?vol.slice(-20).reduce((a,b)=>a+b,0)/20:null,vLast=vol.at(-1);
+    let score=0,parts=0;
+    if(a20!==null){parts++;if(last>a20)score+=1}
+    if(a50!==null){parts++;if(last>a50)score+=1}
+    if(rv!==null){parts++;if(rv>=50&&rv<=68)score+=1;else if(rv<35||rv>75)score-=1}
+    parts++;if(m5>0)score+=1;else if(m5<0)score-=1;
+    parts++;if(m20>0)score+=1;else if(m20<0)score-=1;
+    const pct=Math.round(Math.max(0,Math.min(100,50+score/Math.max(parts,1)*50)));
+    const direction=score>=2?"Bullish":score<=-2?"Bearish":"Neutral";
+    const risk=rv!==null&&(rv>70||rv<30)?"High":(last<a50?"Elevated":"Moderate");
+    const volumeText=v20&&vLast!==undefined?(vLast/v20).toFixed(2)+"× 20D avg":"Unavailable";
+    return {symbol,name:instruments[symbol],score:pct,direction,risk,m5,m20,rv,volumeText,ok:true};
+   }catch(e){return {symbol,name:instruments[symbol],ok:false,reason:e.message}}
+  }));
+  results.push(...found);
+ }
+ const ranked=results.filter(x=>x.ok).sort((a,b)=>b.score-a.score);
+ const failed=results.filter(x=>!x.ok);
+ $("opportunities").innerHTML=ranked.slice(0,20).map((r,i)=>
+  "<tr><td>#"+(i+1)+"</td><td><b>"+r.name+"</b><div class='small'>"+r.symbol+"</div></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>6mo · "+r.volumeText+"</td></tr>"
+ ).join("")+(failed.length?"<tr><td colspan='6' class='small'>"+failed.length+" symbols not ranked because data was unavailable or insufficient. No prices were estimated.</td></tr>":"");
+ const head=document.querySelector("#opportunities")?.closest("table")?.querySelector("thead");
+ if(head)head.innerHTML="<tr><th>Rank</th><th>Instrument</th><th>Setup score</th><th>Direction</th><th>Risk</th><th>Data / volume</th></tr>";
+ const note=document.querySelector("#opportunities")?.closest(".watch")?.nextElementSibling;
+ if(note)note.textContent="Scanned "+symbols.length+" instruments in batches of five. Showing the top "+Math.min(20,ranked.length)+" available results. Score combines SMA 20/50, RSI 14, 5-session and 20-session momentum; it is not a win probability. Volume is displayed as context, not used to promise a signal.";
 }
 
 load(current);watch();scanOpportunities();
