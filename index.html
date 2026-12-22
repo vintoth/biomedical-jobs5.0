@@ -14,7 +14,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 <section class="section card legacy-segments"><h3 style="margin:0 0 10px">All market segments · India priority</h3><div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div><b>Cash & indices</b><p class="small">NIFTY 50 · BANK NIFTY · SENSEX · NSE stocks</p></div><div><b>Futures</b><p class="small">NSE Futures · contract-wise expiry</p></div><div><b>Options</b><p class="small">NIFTY · BANK NIFTY · SENSEX option chains</p></div><div><b>Commodities</b><p class="small">MCX · MCX Options</p></div><div><b>Pre-market</b><p class="small">GIFT NIFTY</p></div><div><b>Crypto · Optional</b><p class="small">Crypto currencies</p></div><div><b>International · Optional</b><p class="small">International markets</p></div><div><b>US Stocks · Optional</b><p class="small">US-listed equities</p></div></div><p class="small">Contract-level live options, futures and MCX feeds are not connected yet; unavailable data will not be fabricated.</p></section>
 <section class="section card" id="marketFlow"><div class="chart-head"><div><h3 style="margin:0">LIVE MARKET FLOW · BULLISH vs BEARISH</h3><p class="small">Technical breadth from scanned stocks. This is not exchange order-book buy/sell volume.</p></div><span class="tag warn" id="flowUpdated">Waiting for scan</span></div><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px"><div class="card"><b class="up">▲ BUY / BULLISH PRESSURE</b><strong id="bullishCount">—</strong><div id="bullishLeaders" class="small">Scanning…</div></div><div class="card"><b class="down">▼ SELL / BEARISH PRESSURE</b><strong id="bearishCount">—</strong><div id="bearishLeaders" class="small">Scanning…</div></div></div><div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px"><div><span class="small">Bullish breadth</span><div class="bar"><span id="bullBreadth"></span></div></div><div><span class="small">Neutral breadth</span><div class="bar"><span id="neutralBreadth"></span></div></div><div><span class="small">Bearish breadth</span><div class="bar"><span id="bearBreadth" style="background:#ff7887"></span></div></div></div></section>
 <section class="section card"><h3 style="margin:0">TOP SETUPS · FIRST / SECOND / THIRD</h3><p class="small">Separate BUY and SELL candidates. Tap a stock to open its chart and levels.</p><div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><h4 class="up">BUY candidates</h4><div id="topBuy">Scanning…</div></div><div><h4 class="down">SELL candidates</h4><div id="topSell">Scanning…</div></div></div></section>
-<section class="section card" id="instrumentDetail"><div class="chart-head"><div><div class="muted">SELECTED INSTRUMENT · CHART & TRADE PLAN</div><strong id="detailTitle">NIFTY 50</strong><div class="small" id="detailMeta">Tap a ranked instrument to open details.</div></div><span class="tag warn" id="detailFreshness">Waiting for data</span></div><canvas class="chart" id="detailChart" style="height:300px"></canvas>
+<section class="section card" id="instrumentDetail"><div class="chart-head"><div><div class="muted">SELECTED INSTRUMENT · CHART & TRADE PLAN</div><strong id="detailTitle">NIFTY 50</strong><div class="small" id="detailMeta">Tap a ranked instrument to open details.</div></div><span class="tag warn" id="detailFreshness">Waiting for data</span></div><canvas class="chart" id="detailChart" style="height:540px"></canvas>
 <div class="forecast-wrap" id="fiveMinuteForecast">
  <div class="forecast-head"><div><b>அடுத்த 5 நிமிட விலை கணிப்பு</b><div class="small">1-minute candles அடிப்படையிலான 5-minute scenario range · auto refresh</div></div><span class="tag warn" id="forecastStatus">Waiting for intraday data</span></div>
  <div class="forecast-current">தற்போதைய விலை <strong id="forecastCurrent">—</strong><span class="small" id="forecastAsOf">—</span></div>
@@ -68,24 +68,58 @@ function drawLiveIntraday(d){
  const cv=$("detailChart"),q=d.indicators.quote[0],o=q.open||[],h=q.high||[],l=q.low||[],c=q.close||[],ts=d.timestamp||[];
  const rows=[];for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite))rows.push({o:o[i],h:h[i],l:l[i],c:c[i],t:ts[i]});
  if(!rows.length)return;
- const w=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;cv.width=w*dpr;cv.height=H*dpr;const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,H);
- const visible=rows.slice(-55),levels=currentPlan||{},fc=fiveMinutePlan||{};
- const all=visible.flatMap(z=>[z.h,z.l]).concat([levels.be,levels.bsl,levels.bt1,levels.se,levels.ssl,levels.st1,fc.upLow,fc.upHigh,fc.downLow,fc.downHigh,fc.buyTrigger,fc.sellTrigger].filter(Number.isFinite));
- let mn=Math.min(...all),mx=Math.max(...all),pad=(mx-mn)*.12||1;mn-=pad;mx+=pad;const Y=v=>H-((v-mn)/(mx-mn))*H;
- const left=62,right=8,top=16,bottom=22,plotW=w-left-right,plotH=H-top-bottom,YY=v=>top+(1-(v-mn)/(mx-mn))*plotH;
+ const w=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;cv.width=w*dpr;cv.height=H*dpr;
+ const x=cv.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,H);
+ // Fewer, wider candles make each one-minute OHLC bar easy to inspect.
+ const visible=rows.slice(-24),levels=currentPlan||{},fc=fiveMinutePlan||{};
+ const candleValues=visible.flatMap(z=>[z.h,z.l]);
+ const forecastValues=[fc.upLow,fc.upHigh,fc.downLow,fc.downHigh].filter(Number.isFinite);
+ let mn=Math.min(...candleValues),mx=Math.max(...candleValues);
+ // Keep the scale anchored to actual candle movement; distant trade levels must not squash candles.
+ const basePad=Math.max((mx-mn)*.12,(visible.at(-1).c||1)*0.00035,0.01);
+ mn-=basePad;mx+=basePad;
+ const left=70,right=12,top=22,bottom=42,plotW=w-left-right,plotH=H-top-bottom;
+ const YY=v=>top+(1-(v-mn)/(mx-mn))*plotH;
  x.fillStyle="#0b1725";x.fillRect(0,0,w,H);
- for(let j=0;j<=4;j++){const val=mn+(mx-mn)*j/4,yy=YY(val);x.strokeStyle="#26394e";x.lineWidth=1;x.beginPath();x.moveTo(left,yy);x.lineTo(w-right,yy);x.stroke();x.fillStyle="#9aacc2";x.font="10px system-ui";x.fillText(money(val),3,yy+3)}
- const band=(a,b,color,label)=>{if(!Number.isFinite(a)||!Number.isFinite(b))return;const y1=YY(Math.max(a,b)),y2=YY(Math.min(a,b));x.fillStyle=color;x.fillRect(left,y1,plotW,Math.max(2,y2-y1));x.fillStyle="#f3f6fb";x.font="bold 11px system-ui";x.fillText(label,left+6,Math.max(12,y1+13))};
- band(fc.upLow,fc.upHigh,"rgba(73,214,160,.18)","5-MIN UPSIDE ZONE");
- band(fc.downLow,fc.downHigh,"rgba(255,120,135,.18)","5-MIN DOWNSIDE ZONE");
- const step=plotW/visible.length,candleW=Math.max(3,Math.min(10,step*.58));
- visible.forEach((z,i)=>{const xx=left+i*step+step/2,col=z.c>=z.o?"#49d6a0":"#ff7887";x.strokeStyle=col;x.fillStyle=col;x.lineWidth=1.4;x.beginPath();x.moveTo(xx,YY(z.h));x.lineTo(xx,YY(z.l));x.stroke();const y1=YY(Math.max(z.o,z.c)),y2=YY(Math.min(z.o,z.c));x.fillRect(xx-candleW/2,y1,candleW,Math.max(2,y2-y1));});
- const line=(label,v,col,dash=true)=>{if(!Number.isFinite(v))return;const yy=YY(v);x.setLineDash(dash?[5,4]:[]);x.strokeStyle=col;x.lineWidth=1.3;x.beginPath();x.moveTo(left,yy);x.lineTo(w-right,yy);x.stroke();x.setLineDash([]);x.fillStyle=col;x.font="bold 10px system-ui";x.fillText(label+" "+money(v),left+5,Math.max(11,yy-4))};
- line("BUY ENTRY",fc.buyTrigger??levels.be,"#49d6a0");line("BUY SL",fc.buyStop??levels.bsl,"#9ce8cc");line("BUY TARGET",fc.upHigh??levels.bt1,"#49d6a0");
- line("SELL ENTRY",fc.sellTrigger??levels.se,"#ff7887");line("SELL SL",fc.sellStop??levels.ssl,"#ffc1c8");line("SELL TARGET",fc.downLow??levels.st1,"#ff7887");
+ // Price grid and right-aligned price scale.
+ for(let j=0;j<=5;j++){
+  const val=mn+(mx-mn)*j/5,yy=YY(val);
+  x.strokeStyle="#293d56";x.lineWidth=1;x.beginPath();x.moveTo(left,yy);x.lineTo(w-right,yy);x.stroke();
+  x.fillStyle="#c0ccda";x.font="12px system-ui";x.textAlign="right";x.fillText(money(val),left-9,yy+4);
+ }
+ x.textAlign="left";
+ const band=(a,b,color,label)=>{if(!Number.isFinite(a)||!Number.isFinite(b))return;
+  const lo=Math.max(Math.min(a,b),mn),hi=Math.min(Math.max(a,b),mx);if(hi<=lo)return;
+  const y1=YY(hi),y2=YY(lo);x.fillStyle=color;x.fillRect(left,y1,plotW,y2-y1);
+  x.fillStyle="#f3f6fb";x.font="bold 11px system-ui";x.fillText(label,left+7,y1+14);
+ };
+ band(fc.upLow,fc.upHigh,"rgba(73,214,160,.17)","5-MIN UPSIDE");
+ band(fc.downLow,fc.downHigh,"rgba(255,120,135,.17)","5-MIN DOWNSIDE");
+ const step=plotW/visible.length,candleW=Math.max(7,Math.min(24,step*.64));
+ visible.forEach((z,i)=>{
+  const xx=left+i*step+step/2,col=z.c>=z.o?"#49d6a0":"#ff7887";
+  x.strokeStyle=col;x.fillStyle=col;x.lineWidth=2;
+  // Wick is the exact High-to-Low range; body is Open-to-Close.
+  x.beginPath();x.moveTo(xx,YY(z.h));x.lineTo(xx,YY(z.l));x.stroke();
+  const bodyTop=YY(Math.max(z.o,z.c)),bodyBottom=YY(Math.min(z.o,z.c));
+  x.fillRect(xx-candleW/2,bodyTop,candleW,Math.max(2,bodyBottom-bodyTop));
+ });
+ const line=(label,v,col,dash=true)=>{if(!Number.isFinite(v)||v<mn||v>mx)return;const yy=YY(v);
+  x.setLineDash(dash?[5,4]:[]);x.strokeStyle=col;x.lineWidth=1.3;x.beginPath();x.moveTo(left,yy);x.lineTo(w-right,yy);x.stroke();x.setLineDash([]);
+  x.fillStyle=col;x.font="bold 10px system-ui";x.fillText(label+" "+money(v),left+5,Math.max(12,yy-4));
+ };
+ line("BUY ENTRY",fc.buyTrigger??levels.be,"#49d6a0");
+ line("SELL ENTRY",fc.sellTrigger??levels.se,"#ff7887");
  line("LIVE",visible.at(-1).c,"#f4c36a",false);
- x.fillStyle="#9aacc2";x.font="10px system-ui";x.fillText(new Date(visible[0].t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"}),left,H-5);x.fillText(new Date(visible.at(-1).t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"}),Math.max(left+5,w-75),H-5);
- $("detailMeta").textContent="LIVE 1-minute candles · "+new Date(visible.at(-1).t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST · "+visible.length+" candles · shaded bands = next 5-minute scenario";
+ // Time labels at regular candle intervals.
+ x.fillStyle="#c0ccda";x.font="11px system-ui";x.textAlign="center";
+ [0,Math.floor((visible.length-1)/3),Math.floor(2*(visible.length-1)/3),visible.length-1].forEach(i=>{
+  const xx=left+i*step+step/2;x.fillText(new Date(visible[i].t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"}),xx,H-12);
+ });
+ x.textAlign="left";
+ const last=visible.at(-1);
+ $("detailMeta").textContent="1-minute candles · O "+money(last.o)+"  H "+money(last.h)+"  L "+money(last.l)+"  C "+money(last.c)+" · each wick = High–Low · body = Open–Close";
+ $("detailFreshness").textContent="LATEST CANDLE · "+new Date(last.t*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST";
 }
 function renderInstrumentDetail(data,symbol){
  const q=data.indicators.quote[0],o=q.open||[],h=q.high||[],l=q.low||[],c=q.close||[];
