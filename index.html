@@ -269,7 +269,7 @@ function demoDraw(){
  x.beginPath();pts.forEach((p,i)=>{const xx=XX(p.t),yy=Y(p.p);if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy);});x.strokeStyle="#5bd6d0";x.lineWidth=2;x.stroke();
  pts.forEach(p=>{x.beginPath();x.arc(XX(p.t),Y(p.p),2.5,0,Math.PI*2);x.fillStyle="#5bd6d0";x.fill();});
  x.strokeStyle="#c0ccda";x.setLineDash([3,4]);x.beginPath();x.moveTo(L+pw*.5,T);x.lineTo(L+pw*.5,T+ph);x.stroke();x.setLineDash([]);
- x.textAlign="center";x.fillStyle="#c0ccda";x.font="10px system-ui";x.fillText("FIRST 5 MIN · ANALYSE",L+pw*.25,H-9);x.fillText("NEXT 5 MIN · AUTO TRADE",L+pw*.75,H-9);x.textAlign="right";x.fillStyle=d.status==="EVALUATED"?(d.correct?"#49d6a0":"#ff7887"):"#f4c36a";x.font="bold 11px system-ui";x.fillText(d.status==="EVALUATED"?"SESSION ACCURACY · "+(d.correct?"100%":"0%"):"CUMULATIVE ACCURACY · "+(demoAccuracy()===null?"—":demoAccuracy().toFixed(1)+"%"),w-R,T+12);
+ x.textAlign="center";x.fillStyle="#c0ccda";x.font="10px system-ui";x.fillText("FIRST 5 MIN · ANALYSE",L+pw*.25,H-9);x.fillText("NEXT 5 MIN · TRIGGER + TRADE",L+pw*.75,H-9);x.textAlign="right";x.fillStyle=d.status==="EVALUATED"?(d.correct?"#49d6a0":"#ff7887"):"#f4c36a";x.font="bold 11px system-ui";x.fillText(d.status==="EVALUATED"?"SESSION ACCURACY · "+(d.correct?"100%":"0%"):"CUMULATIVE ACCURACY · "+(demoAccuracy()===null?"—":demoAccuracy().toFixed(1)+"%"),w-R,T+12);
 }
 function ema(values,period){if(values.length<period)return null;let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;const k=2/(period+1);for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
 function demoBuckets(rows,minutes){
@@ -281,8 +281,8 @@ function demoSignal(allRows,analysisRows){
  if(c5.length<20||c15.length<20)return {ok:false,why:"Need sufficient completed 5m and 15m history"};
  const e5a=ema(c5,9),e5b=ema(c5,20),e15a=ema(c15,9),e15b=ema(c15,20);
  const trend5=e5a>e5b?"BUY":e5a<e5b?"SELL":"FLAT",trend15=e15a>e15b?"BUY":e15a<e15b?"SELL":"FLAT";
- const last=allRows.at(-1),recent=allRows.slice(-30),volRows=recent.filter(x=>x.v>0),vwapDen=volRows.reduce((a,x)=>a+x.v,0),vwap=vwapDen?volRows.reduce((a,x)=>a+((x.h+x.l+x.c)/3)*x.v,0)/vwapDen:null;
- const closes=allRows.map(x=>x.c),rsiNow=rsi(closes),macdFast=ema(closes,12),macdSlow=ema(closes,26),macdValue=macdFast!==null&&macdSlow!==null?macdFast-macdSlow:null,prior20=allRows.slice(-21,-1),resistance=prior20.length?Math.max(...prior20.map(x=>x.h)):null,support=prior20.length?Math.min(...prior20.map(x=>x.l)):null,avgVol=volRows.length?volRows.slice(0,-1).reduce((a,x)=>a+x.v,0)/Math.max(1,volRows.length-1):null,volumeCheck=avgVol&&last.v>0?(last.v/avgVol>=1.15?"CONFIRMED":"LOW"):"N/A";
+ const last=allRows.at(-1),recent=allRows.slice(-30),volRows=allRows.filter(x=>x.v>0),vwapDen=volRows.reduce((a,x)=>a+x.v,0),vwap=vwapDen?volRows.reduce((a,x)=>a+((x.h+x.l+x.c)/3)*x.v,0)/vwapDen:null;
+ const closes=allRows.map(x=>x.c),rsiNow=rsi(closes),macdFast=ema(closes,12),macdSlow=ema(closes,26),macdValue=macdFast!==null&&macdSlow!==null?macdFast-macdSlow:null,prior20=allRows.slice(-21,-1),resistance=prior20.length?Math.max(...prior20.map(x=>x.h)):null,support=prior20.length?Math.min(...prior20.map(x=>x.l)):null,priorVols=recent.slice(0,-1).map(x=>x.v).filter(v=>v>0),avgVol=priorVols.length?priorVols.reduce((a,x)=>a+x,0)/priorVols.length:null,volumeCheck=avgVol&&last.v>0?(last.v/avgVol>=1.15?"CONFIRMED":"LOW"):"N/A";
  const net=analysisRows.at(-1).c-analysisRows[0].o,ups=analysisRows.filter(x=>x.c>x.o).length,downs=analysisRows.filter(x=>x.c<x.o).length;
  let score=0;if(trend5==="BUY")score+=2;if(trend5==="SELL")score-=2;if(trend15==="BUY")score+=2;if(trend15==="SELL")score-=2;
  if(net>0&&ups>downs)score++;if(net<0&&downs>ups)score--;
