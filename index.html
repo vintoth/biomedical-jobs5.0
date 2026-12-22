@@ -295,8 +295,19 @@ function demoSignal(allRows,analysisRows){
  const aligned=trend5===trend15&&trend5!=="FLAT",confidence=Math.min(90,Math.round(Math.abs(score)/9*90));
  return {ok:aligned&&Math.abs(score)>=5,why:!aligned?"5m and 15m trends do not agree":Math.abs(score)<5?"Signal strength is too weak":"",direction:score>0?"BUY":"SELL",score,confidence,trend5,trend15,vwapSide,volumeCheck,vwap,rsi:rsiNow,macdValue,breakout,resistance,support};
 }
-function demoStart(){
- const start=Date.now();demoSession={active:true,completed:false,symbol:current||"^NSEI",startMs:start,endMs:start+10*60000,analysisEndMs:start+5*60000,phase:"ANALYSING · FIRST 5 MIN",points:[],entry:null,stop:null,target:null,exit:null,direction:null,status:"ANALYSING",lastStamp:null};demoSave();demoRender();
+async function demoStart(){
+ const btn=$("demoStart");if(btn.disabled)return;btn.disabled=true;
+ try{
+  if(!indianSessionState())throw Error("INDIAN MARKET CLOSED · Demo needs fresh market candles. Try during NSE hours (9:15 AM–3:30 PM IST, trading days).");
+  const symbol=current||"^NSEI",q=await refreshLiveQuote(symbol);
+  if(q.stale||q.ageMinutes>2)throw Error("FRESH 1-MINUTE DATA NOT AVAILABLE · Demo has not started. No stale price will be used.");
+  const start=Date.now();demoSession={active:true,completed:false,symbol,startMs:start,endMs:start+10*60000,analysisEndMs:start+5*60000,phase:"ANALYSING · FIRST 5 MIN",points:[],entry:null,stop:null,target:null,exit:null,direction:null,status:"ANALYSING",lastStamp:null};demoSave();demoRender();
+ }catch(e){
+  $("demoStatus").textContent="NOT STARTED · DATA CHECK";$("demoStatus").className="tag warn";
+  $("demoPhase").textContent=e.message||"Fresh market data unavailable.";
+  $("demoExplain").textContent="Demo paused safely. "+(e.message||"Fresh market data unavailable.");
+  $("demoTimer").textContent="Waiting for fresh market data";
+ }finally{btn.disabled=false;}
 }
 function demoFinish(reason){
  const d=demoSession;if(!d||!d.active)return;
@@ -309,7 +320,7 @@ function demoFinish(reason){
  d.phase=d.completed?"COMPLETED · 10 MIN":"STOPPED BY USER";demoSave();demoRender();
 }
 function demoObserve({symbol,price,stamp,ageMinutes,data}){
- const d=demoSession;if(!d||!d.active||symbol!==d.symbol||ageMinutes>2||!Number.isFinite(price)||!Number.isFinite(stamp))return;d.lastPrice=price;d.lastStamp=stamp;
+ const d=demoSession;if(!d||!d.active||symbol!==d.symbol||ageMinutes>2||!Number.isFinite(price)||!Number.isFinite(stamp))return;d.lastPrice=price;
  if(d.lastStamp!==stamp){d.lastStamp=stamp;d.points.push({t:stamp*1000,p:price});if(d.points.length>180)d.points.shift();}
  const elapsed=Date.now()-d.startMs,q=data?.indicators?.quote?.[0],o=q?.open||[],h=q?.high||[],l=q?.low||[],c=q?.close||[],vol=q?.volume||[],ts=data?.timestamp||[],allRows=[];
  for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite)&&c[i]>0)allRows.push({o:o[i],h:h[i],l:l[i],c:c[i],v:Number.isFinite(vol[i])?vol[i]:0,t:ts[i]});
