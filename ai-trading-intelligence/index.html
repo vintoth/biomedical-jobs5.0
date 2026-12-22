@@ -140,11 +140,12 @@ async function scanOpportunities(){
     if(rv!==null){parts++;if(rv>=50&&rv<=68)score+=1;else if(rv<35||rv>75)score-=1}
     parts++;if(m5>0)score+=1;else if(m5<0)score-=1;
     parts++;if(m20>0)score+=1;else if(m20<0)score-=1;
-    const pct=Math.round(Math.max(0,Math.min(100,50+score/Math.max(parts,1)*50)));
+    const strength=Math.round(Math.max(0,Math.min(100,50+Math.abs(score)/Math.max(parts,1)*50)));
     const direction=score>=2?"Bullish":score<=-2?"Bearish":"Neutral";
     const risk=rv!==null&&(rv>70||rv<30)?"High":(last<a50?"Elevated":"Moderate");
     const volumeText=v20&&vLast!==undefined?(vLast/v20).toFixed(2)+"× 20D avg":"Unavailable";
-    return {symbol,name:instruments[symbol],score:pct,direction,risk,m5,m20,rv,volumeText,ok:true};
+    const stamps=d.timestamp||[],lastStamp=stamps.at(-1);
+     return {symbol,name:instruments[symbol],score:strength,direction,risk,m5,m20,rv,volumeText,last,session:lastStamp?new Date(lastStamp*1000).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—",ok:true};
    }catch(e){return {symbol,name:instruments[symbol],ok:false,reason:e.message}}
   }));
   results.push(...found);
@@ -152,12 +153,12 @@ async function scanOpportunities(){
  const ranked=results.filter(x=>x.ok).sort((a,b)=>b.score-a.score);
  const failed=results.filter(x=>!x.ok);
  $("opportunities").innerHTML=ranked.slice(0,20).map((r,i)=>
-  "<tr><td>#"+(i+1)+"</td><td><b>"+r.name+"</b><div class='small'>"+r.symbol+"</div></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>6mo · "+r.volumeText+"</td></tr>"
+  "<tr><td>#"+(i+1)+"</td><td><b>"+r.name+"</b><div class='small'>"+r.symbol+"</div></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>"+money(r.last)+"</td><td>"+r.session+"</td><td>"+r.volumeText+"</td></tr>"
  ).join("")+(failed.length?"<tr><td colspan='6' class='small'>"+failed.length+" symbols not ranked because data was unavailable or insufficient. No prices were estimated.</td></tr>":"");
  const head=document.querySelector("#opportunities")?.closest("table")?.querySelector("thead");
- if(head)head.innerHTML="<tr><th>Rank</th><th>Instrument</th><th>Setup score</th><th>Direction</th><th>Risk</th><th>Data / volume</th></tr>";
+ if(head)head.innerHTML="<tr><th>Rank</th><th>Instrument</th><th>Setup strength</th><th>Direction</th><th>Risk</th><th>Last close</th><th>Session</th><th>Volume context</th></tr>";
  const note=document.querySelector("#opportunities")?.closest(".watch")?.nextElementSibling;
- if(note)note.textContent="Scanned "+symbols.length+" instruments in batches of five. Showing the top "+Math.min(20,ranked.length)+" available results. Score combines SMA 20/50, RSI 14, 5-session and 20-session momentum; it is not a win probability. Volume is displayed as context, not used to promise a signal.";
+ if(note)note.textContent="Scanned "+symbols.length+" instruments in batches of five. Showing the top "+Math.min(20,ranked.length)+" available results. Strength ranks the magnitude of the rule-based technical alignment, whether bullish or bearish; it is not a win probability. Inputs: SMA 20/50, RSI 14, 5-session and 20-session momentum. Price and session are the latest daily bar returned by the provider; volume is context only.";
 }
 
 load(current);watch();scanOpportunities();
