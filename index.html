@@ -291,8 +291,8 @@ function demoSignal(allRows,analysisRows){
  if(macdValue!==null){if(macdValue>0)score++;else if(macdValue<0)score--;}
  const breakout=last.c>resistance?"BUY":last.c<support?"SELL":"NONE";if(breakout==="BUY")score++;if(breakout==="SELL")score--;
  if(volumeCheck==="CONFIRMED"&&Math.sign(net)===Math.sign(score))score+=Math.sign(score);
- const aligned=trend5===trend15&&trend5!=="FLAT",confidence=Math.min(100,Math.round(Math.abs(score)/7*100));
- return {ok:aligned&&Math.abs(score)>=4,why:!aligned?"5m and 15m trends do not agree":Math.abs(score)<4?"Signal strength is too weak":"",direction:score>0?"BUY":"SELL",score,confidence,trend5,trend15,vwapSide,volumeCheck,vwap,rsi:rsiNow};
+ const aligned=trend5===trend15&&trend5!=="FLAT",confidence=Math.min(100,Math.round(Math.abs(score)/9*100));
+ return {ok:aligned&&Math.abs(score)>=5,why:!aligned?"5m and 15m trends do not agree":Math.abs(score)<5?"Signal strength is too weak":"",direction:score>0?"BUY":"SELL",score,confidence,trend5,trend15,vwapSide,volumeCheck,vwap,rsi:rsiNow,macdValue,breakout,resistance,support};
 }
 function demoStart(){
  const start=Date.now();demoSession={active:true,completed:false,symbol:current||"^NSEI",startMs:start,endMs:start+10*60000,analysisEndMs:start+5*60000,phase:"ANALYSING · FIRST 5 MIN",points:[],entry:null,stop:null,target:null,exit:null,direction:null,status:"ANALYSING",lastStamp:null};demoSave();demoRender();
