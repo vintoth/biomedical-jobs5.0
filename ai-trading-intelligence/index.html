@@ -43,5 +43,31 @@ function analyse(data,symbol){const q=data.indicators.quote[0],closes=(q.close||
 async function load(symbol){current=symbol;$("connection").textContent="FETCHING MARKET DATA";$("dataTag").textContent="Loading";$("error").textContent="";$("price").textContent="—";$("bias").textContent="—";document.querySelectorAll(".tabs button").forEach(b=>{b.classList.toggle("active",b.dataset.symbol===symbol);b.classList.toggle("secondary",b.dataset.symbol!==symbol)});try{const url="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range="+$("range").value+"&interval=1d";const response=await fetch(url);if(!response.ok)throw new Error("Market-data provider returned HTTP "+response.status);const json=await response.json();const result=json.chart&&json.chart.result&&json.chart.result[0];if(!result||!result.indicators||!result.indicators.quote||!result.indicators.quote[0].close)throw new Error("No price history returned for this symbol.");analyse(result,symbol);$("connection").textContent="FREE DATA SOURCE · CONNECTED";}catch(e){$("connection").textContent="DATA SOURCE UNAVAILABLE";$("dataTag").textContent="No data";$("dataTag").className="tag warn";$("error").textContent="Could not load "+symbol+": "+e.message+". Try again later or verify the symbol. No demo price has been substituted."; $("explain").textContent="Analysis is paused until valid market data is available.";}}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>load(b.dataset.symbol)));$("analyse").addEventListener("click",()=>load($("symbolInput").value.trim().toUpperCase()));$("symbolInput").addEventListener("keydown",e=>{if(e.key==="Enter")load($("symbolInput").value.trim().toUpperCase())});$("range").addEventListener("change",()=>load(current));
 async function watch(){const list=["^NSEI","^NSEBANK","^BSESN"];const rows=await Promise.all(list.map(async s=>{try{const u="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(s)+"?range=5d&interval=1d";const r=await fetch(u);if(!r.ok)throw Error();const j=await r.json(),d=j.chart.result[0],c=d.indicators.quote[0].close.filter(v=>v!==null),p=c.at(-1),prev=c.at(-2),ch=prev?(p-prev)/prev*100:0;return "<tr><td><b>"+instruments[s]+"</b><div class='small'>"+s+"</div></td><td>"+(d.meta.currency||"")+" "+money(p)+"</td><td class='"+(ch>=0?"up":"down")+"'>"+(ch>=0?"+":"")+ch.toFixed(2)+"%</td><td>Click Analyse for full indicators</td><td><button data-pick='"+s+"'>Open</button></td></tr>"}catch(e){return "<tr><td><b>"+instruments[s]+"</b></td><td colspan='4' class='small'>Data temporarily unavailable</td></tr>"}}));$("watchlist").innerHTML=rows.join("");document.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>load(b.dataset.pick)))}
-load(current);watch();
+
+async function scanOpportunities(){
+ const symbols=["^NSEI","^NSEBANK","^BSESN","RELIANCE.NS","HDFCBANK.NS","TCS.NS"];
+ const rows=await Promise.all(symbols.map(async symbol=>{
+  try{
+   const u="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range=6mo&interval=1d";
+   const response=await fetch(u);if(!response.ok)throw Error("provider unavailable");
+   const json=await response.json(),d=json.chart.result[0],closes=(d.indicators.quote[0].close||[]).filter(v=>v!==null);
+   if(closes.length<50)throw Error("insufficient history");
+   const last=closes.at(-1),a20=sma(closes,20),a50=sma(closes,50),rv=rsi(closes);
+   let score=0,checks=0;
+   if(a20!==null){checks++;if(last>a20)score++}
+   if(a50!==null){checks++;if(last>a50)score++}
+   if(rv!==null){checks++;if(rv>=50&&rv<=68)score++;else if(rv<35||rv>75)score--}
+   const recent=closes.at(-1)-closes.at(-6);checks++;if(recent>0)score++;
+   const pct=checks?Math.round(Math.max(0,Math.min(100,(score+1)/(checks+1)*100))):0;
+   const direction=score>=2?"Bullish":score<=0?"Bearish":"Neutral";
+   const risk=(rv!==null&&(rv>70||rv<30))?"High":(last<a50?"Elevated":"Moderate");
+   return {symbol,name:instruments[symbol]||symbol,score:pct,direction,risk,ok:true};
+  }catch(e){return {symbol,name:instruments[symbol]||symbol,ok:false}}
+ }));
+ rows.sort((a,b)=>(b.ok?b.score:-1)-(a.ok?a.score:-1));
+ $("opportunities").innerHTML=rows.map((r,i)=>r.ok?
+  "<tr><td>#"+(i+1)+"</td><td><b>"+r.name+"</b></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>History loaded</td></tr>":
+  "<tr><td>—</td><td>"+r.name+"</td><td colspan='4' class='small'>No data · not ranked</td></tr>").join("");
+}
+\nload(current);watch();scanOpportunities();
 </script></body></html>
