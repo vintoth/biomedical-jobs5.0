@@ -123,42 +123,53 @@ async function watch(){const list=["^NSEI","^NSEBANK","^BSESN"];const rows=await
 async function scanOpportunities(){
  const symbols=Object.keys(instruments);
  const results=[];
+ const statusNote=document.querySelector("#opportunities")?.closest(".watch")?.nextElementSibling;
+ if(statusNote)statusNote.textContent="Scanning "+symbols.length+" instruments. Only valid, timestamped OHLC rows are included; unavailable symbols will be reported.";
  for(let start=0;start<symbols.length;start+=5){
   const batch=symbols.slice(start,start+5);
   const found=await Promise.all(batch.map(async symbol=>{
    try{
     const d=await marketChart(symbol,"6mo","1d");
-    if(!d||!d.indicators||!d.indicators.quote)throw Error("no OHLC data");
-    const q=d.indicators.quote[0],closes=(q.close||[]).filter(Number.isFinite),vol=(q.volume||[]).filter(Number.isFinite);
-    if(closes.length<55)throw Error("less than 55 daily closes");
-    const last=closes.at(-1),a20=sma(closes,20),a50=sma(closes,50),rv=rsi(closes);
-    const m5=(last/closes.at(-6)-1)*100,m20=(last/closes.at(-21)-1)*100;
-    const v20=vol.length>=20?vol.slice(-20).reduce((a,b)=>a+b,0)/20:null,vLast=vol.at(-1);
+    const q=d?.indicators?.quote?.[0];
+    if(!q)throw Error("OHLC response missing");
+    const closes=q.close||[],volumes=q.volume||[],stamps=d.timestamp||[];
+    const rows=[];
+    for(let i=0;i<Math.min(closes.length,stamps.length);i++){
+     if(Number.isFinite(closes[i])&&closes[i]>0&&Number.isFinite(stamps[i])){
+      rows.push({close:closes[i],volume:Number.isFinite(volumes[i])?volumes[i]:null,stamp:stamps[i]});
+     }
+    }
+    if(rows.length<55)throw Error("Only "+rows.length+" valid daily bars; 55 required");
+    const closesValid=rows.map(x=>x.close);
+    const lastRow=rows.at(-1),last=lastRow.close;
+    const a20=sma(closesValid,20),a50=sma(closesValid,50),rv=rsi(closesValid);
+    const m5=(last/closesValid.at(-6)-1)*100,m20=(last/closesValid.at(-21)-1)*100;
+    const recentVolumes=rows.slice(-21,-1).map(x=>x.volume).filter(Number.isFinite);
+    const v20=recentVolumes.length?recentVolumes.reduce((a,b)=>a+b,0)/recentVolumes.length:null;
+    const vLast=lastRow.volume;
     let score=0,parts=0;
-    if(a20!==null){parts++;if(last>a20)score+=1}
-    if(a50!==null){parts++;if(last>a50)score+=1}
-    if(rv!==null){parts++;if(rv>=50&&rv<=68)score+=1;else if(rv<35||rv>75)score-=1}
-    parts++;if(m5>0)score+=1;else if(m5<0)score-=1;
-    parts++;if(m20>0)score+=1;else if(m20<0)score-=1;
-    const strength=Math.round(Math.max(0,Math.min(100,50+Math.abs(score)/Math.max(parts,1)*50)));
+    if(a20!==null){parts++;if(last>a20)score++;else if(last<a20)score--;}
+    if(a50!==null){parts++;if(last>a50)score++;else if(last<a50)score--;}
+    if(rv!==null){parts++;if(rv>=50&&rv<=68)score++;else if(rv<=45||rv>=70)score--;}
+    parts++;if(m5>0)score++;else if(m5<0)score--;
+    parts++;if(m20>0)score++;else if(m20<0)score--;
     const direction=score>=2?"Bullish":score<=-2?"Bearish":"Neutral";
-    const risk=rv!==null&&(rv>70||rv<30)?"High":(last<a50?"Elevated":"Moderate");
-    const volumeText=v20&&vLast!==undefined?(vLast/v20).toFixed(2)+"× 20D avg":"Unavailable";
-    const stamps=d.timestamp||[],lastStamp=stamps.at(-1);
-     return {symbol,name:instruments[symbol],score:strength,direction,risk,m5,m20,rv,volumeText,last,session:lastStamp?new Date(lastStamp*1000).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):"—",ok:true};
-   }catch(e){return {symbol,name:instruments[symbol],ok:false,reason:e.message}}
+    const strength=direction==="Neutral"?Math.min(49,Math.round(50-Math.abs(score)/Math.max(parts,1)*10)):Math.round(50+Math.abs(score)/Math.max(parts,1)*50);
+    const risk=rv!==null&&(rv>70||rv<30)?"High":(a50!==null&&last<a50?"Elevated":"Moderate");
+    const volumeText=v20!==null&&v20>0&&vLast!==null?(vLast/v20).toFixed(2)+"× prior 20D avg":"Unavailable";
+    return {symbol,name:instruments[symbol],score:strength,direction,risk,m5,m20,rv,volumeText,last,session:new Date(lastRow.stamp*1000).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}),bars:rows.length,ok:true};
+   }catch(e){return {symbol,name:instruments[symbol],ok:false,reason:String(e.message||e)}}
   }));
   results.push(...found);
  }
- const ranked=results.filter(x=>x.ok).sort((a,b)=>b.score-a.score);
+ const ranked=results.filter(x=>x.ok).sort((a,b)=>b.score-a.score||Math.abs(b.m20)-Math.abs(a.m20));
  const failed=results.filter(x=>!x.ok);
  $("opportunities").innerHTML=ranked.slice(0,20).map((r,i)=>
   "<tr><td>#"+(i+1)+"</td><td><b>"+r.name+"</b><div class='small'>"+r.symbol+"</div></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>"+money(r.last)+"</td><td>"+r.session+"</td><td>"+r.volumeText+"</td></tr>"
- ).join("")+(failed.length?"<tr><td colspan='6' class='small'>"+failed.length+" symbols not ranked because data was unavailable or insufficient. No prices were estimated.</td></tr>":"");
+ ).join("")+(failed.length?"<tr><td colspan='8' class='small'>"+failed.length+" symbols not ranked: "+failed.slice(0,8).map(x=>x.name+" ("+x.reason+")").join("; ")+(failed.length>8?" …":"")+". No prices were estimated.</td></tr>":"");
  const head=document.querySelector("#opportunities")?.closest("table")?.querySelector("thead");
  if(head)head.innerHTML="<tr><th>Rank</th><th>Instrument</th><th>Setup strength</th><th>Direction</th><th>Risk</th><th>Last close</th><th>Session</th><th>Volume context</th></tr>";
- const note=document.querySelector("#opportunities")?.closest(".watch")?.nextElementSibling;
- if(note)note.textContent="Scanned "+symbols.length+" instruments in batches of five. Showing the top "+Math.min(20,ranked.length)+" available results. Strength ranks the magnitude of the rule-based technical alignment, whether bullish or bearish; it is not a win probability. Inputs: SMA 20/50, RSI 14, 5-session and 20-session momentum. Price and session are the latest daily bar returned by the provider; volume is context only.";
+ if(statusNote)statusNote.textContent="Scan complete: "+ranked.length+"/"+symbols.length+" instruments returned enough valid daily data. Showing top "+Math.min(20,ranked.length)+". Strength is a directional technical-alignment score, not win probability. Inputs: SMA 20/50, RSI 14, 5-session and 20-session momentum. Volume compares the latest bar with up to 20 preceding valid bars. Latest close date is provider-supplied; failed symbols are excluded, never estimated.";
 }
 
 load(current);watch();scanOpportunities();
