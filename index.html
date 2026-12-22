@@ -234,7 +234,7 @@ function demoAccuracy(){const all=demoHistory.filter(x=>x.direction==="BUY"||x.d
 function demoRender(){
  const d=demoSession;if(!d)return;
  const done=d.status==="EVALUATED",acc=demoAccuracy(),pnl=done&&Number.isFinite(d.pnlPct)?d.pnlPct:null;
- $("demoEvaluated").textContent=demoHistory.length+(done?1:0);
+ $("demoEvaluated").textContent=demoHistory.length;
  $("demoAccuracy").textContent=acc===null?"—":acc.toFixed(1)+"%";
  $("demoPnl").textContent=pnl===null?"—":(pnl>=0?"+":"")+pnl.toFixed(3)+"%";
  $("demoPnl").className=pnl===null?"":pnl>=0?"up":"down";
@@ -258,54 +258,60 @@ function demoDraw(){
  const t0=d.startMs,t1=d.endMs,XX=t=>L+Math.max(0,Math.min(1,(t-t0)/(t1-t0)))*pw;
  x.fillStyle="rgba(91,214,208,.05)";x.fillRect(L,T,pw*.5,ph);x.fillStyle="rgba(73,214,160,.045)";x.fillRect(L+pw*.5,T,pw*.5,ph);
  const line=(v,col,label)=>{if(!Number.isFinite(v))return;const yy=Y(v);x.setLineDash([5,4]);x.strokeStyle=col;x.beginPath();x.moveTo(L,yy);x.lineTo(w-R,yy);x.stroke();x.setLineDash([]);x.fillStyle=col;x.textAlign="left";x.font="bold 10px system-ui";x.fillText(label+" "+money(v),L+5,Math.max(T+10,yy-4));};
- line(d.entry,"#f4c36a","ENTRY");line(d.stop,"#ff7887","STOP");line(d.target,"#49d6a0","TARGET");line(d.exit,"#ffffff","EXIT");
+ line(d.trigger,"#f4c36a","TRIGGER");line(d.entry,"#f4c36a","ENTRY");line(d.stop,"#ff7887","STOP");line(d.target,"#49d6a0","TARGET");line(d.exit,"#ffffff","EXIT");
  x.beginPath();pts.forEach((p,i)=>{const xx=XX(p.t),yy=Y(p.p);if(i===0)x.moveTo(xx,yy);else x.lineTo(xx,yy);});x.strokeStyle="#5bd6d0";x.lineWidth=2;x.stroke();
  pts.forEach(p=>{x.beginPath();x.arc(XX(p.t),Y(p.p),2.5,0,Math.PI*2);x.fillStyle="#5bd6d0";x.fill();});
  x.strokeStyle="#c0ccda";x.setLineDash([3,4]);x.beginPath();x.moveTo(L+pw*.5,T);x.lineTo(L+pw*.5,T+ph);x.stroke();x.setLineDash([]);
  x.textAlign="center";x.fillStyle="#c0ccda";x.font="10px system-ui";x.fillText("FIRST 5 MIN · ANALYSE",L+pw*.25,H-9);x.fillText("NEXT 5 MIN · AUTO TRADE",L+pw*.75,H-9);x.textAlign="right";x.fillStyle=d.status==="EVALUATED"?(d.correct?"#49d6a0":"#ff7887"):"#f4c36a";x.font="bold 11px system-ui";x.fillText(d.status==="EVALUATED"?"SESSION ACCURACY · "+(d.correct?"100%":"0%"):"CUMULATIVE ACCURACY · "+(demoAccuracy()===null?"—":demoAccuracy().toFixed(1)+"%"),w-R,T+12);
 }
 function demoStart(){
- const start=Date.now();demoSession={active:true,completed:false,symbol:current||"^NSEI",startMs:start,endMs:start+10*60000,phase:"ANALYSING · FIRST 5 MIN",points:[],entry:null,stop:null,target:null,exit:null,direction:null,status:"ANALYSING",lastStamp:null};demoSave();demoRender();
+ const start=Date.now();demoSession={active:true,completed:false,symbol:current||"^NSEI",startMs:start,endMs:start+10*60000,analysisEndMs:start+5*60000,phase:"ANALYSING · FIRST 5 MIN",points:[],entry:null,stop:null,target:null,exit:null,direction:null,status:"ANALYSING",lastStamp:null};demoSave();demoRender();
 }
 function demoFinish(reason){
  const d=demoSession;if(!d||!d.active)return;
  d.active=false;d.completed=reason==="TIME";d.finishReason=reason;
  if(d.direction&&Number.isFinite(d.entry)&&Number.isFinite(d.exit)){
   d.pnlPct=(d.direction==="BUY"?1:-1)*(d.exit-d.entry)/d.entry*100;d.correct=d.pnlPct>0;d.status="EVALUATED";
-  demoHistory.push({symbol:d.symbol,direction:d.direction,correct:d.correct,pnlPct:d.pnlPct,entry:d.entry,exit:d.exit,finishedAt:Date.now()});
- }else{d.status="NO VALID TRADE";d.correct=null;}
+  demoHistory.push({symbol:d.symbol,direction:d.direction,correct:d.correct,pnlPct:d.pnlPct,entry:d.entry,exit:d.exit,trigger:d.trigger,stop:d.stop,target:d.target,entryStamp:d.entryStamp,exitStamp:d.exitStamp,exitReason:d.exitReason,finishedAt:Date.now()});
+ }else{d.status=d.direction?"ENTRY NOT TRIGGERED":"NO VALID TRADE";d.correct=null;}
  d.phase=d.completed?"COMPLETED · 10 MIN":"STOPPED BY USER";demoSave();demoRender();
 }
 function demoObserve({symbol,price,stamp,ageMinutes,data}){
  const d=demoSession;if(!d||!d.active||symbol!==d.symbol||ageMinutes>2||!Number.isFinite(price)||!Number.isFinite(stamp))return;
  if(d.lastStamp!==stamp){d.lastStamp=stamp;d.points.push({t:stamp*1000,p:price});if(d.points.length>180)d.points.shift();}
- const elapsed=Date.now()-d.startMs;
+ const elapsed=Date.now()-d.startMs,q=data?.indicators?.quote?.[0],o=q?.open||[],h=q?.high||[],l=q?.low||[],c=q?.close||[],ts=data?.timestamp||[];
  if(elapsed>=5*60000&&!d.direction&&d.status==="ANALYSING"){
-  const q=data?.indicators?.quote?.[0],o=q?.open||[],h=q?.high||[],l=q?.low||[],c=q?.close||[],ts=data?.timestamp||[],bars=[];
-  for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite)&&ts[i]*1000>=d.startMs&&ts[i]*1000<=Date.now())bars.push({o:o[i],h:h[i],l:l[i],c:c[i],t:ts[i]});
+  const bars=[];for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite)&&ts[i]*1000>=d.startMs&&ts[i]*1000<d.analysisEndMs)bars.push({o:o[i],h:h[i],l:l[i],c:c[i],t:ts[i]});
   if(bars.length>=3){
-   const first=bars[0],last=bars.at(-1),up=bars.filter(z=>z.c>z.o).length,down=bars.filter(z=>z.c<z.o).length,net=last.c-first.o;
+   const first=bars[0],last=bars[bars.length-1],up=bars.filter(z=>z.c>z.o).length,down=bars.filter(z=>z.c<z.o).length,net=last.c-first.o;
    d.direction=net>0&&up>=down?"BUY":net<0&&down>=up?"SELL":net>=0?"BUY":"SELL";
-   const ranges=bars.map(z=>z.h-z.l).filter(v=>v>0),avg=ranges.reduce((a,b)=>a+b,0)/Math.max(1,ranges.length);
-   const risk=Math.max(avg,price*.0002),entry=price;
-   d.entry=entry;d.entryStamp=stamp;d.stop=d.direction==="BUY"?entry-risk:entry+risk;d.target=d.direction==="BUY"?entry+risk*1.5:entry-risk*1.5;
-   d.status="TRADING";d.phase="AUTO "+d.direction+" · NEXT 5 MIN";demoSave();
+   const ranges=bars.map(z=>z.h-z.l).filter(v=>v>0),avg=ranges.length?ranges.reduce((x,y)=>x+y,0)/ranges.length:price*.0005;
+   d.risk=Math.max(avg,price*.0002);d.trigger=d.direction==="BUY"?Math.max(...bars.map(z=>z.h))+price*.00005:Math.min(...bars.map(z=>z.l))-price*.00005;
+   d.analysisPrice=price;d.status="WAITING FOR ENTRY";d.phase="SIGNAL "+d.direction+" · WAITING FOR TRIGGER";demoSave();
   }else{d.status="NO VALID TRADE";d.phase="Not enough valid 1-minute candles";demoSave();}
  }
+ if(d.status==="WAITING FOR ENTRY"&&d.direction){
+  let triggered=false,triggerStamp=stamp;
+  for(let i=0;i<ts.length;i++)if(Number.isFinite(ts[i])&&ts[i]*1000>=d.analysisEndMs&&ts[i]*1000<=stamp*1000&&Number.isFinite(h[i])&&Number.isFinite(l[i])){
+   if((d.direction==="BUY"&&h[i]>=d.trigger)||(d.direction==="SELL"&&l[i]<=d.trigger)){triggered=true;triggerStamp=ts[i];break;}
+  }
+  if(triggered){
+   d.entry=d.trigger;d.entryStamp=triggerStamp;d.stop=d.direction==="BUY"?d.entry-d.risk:d.entry+d.risk;d.target=d.direction==="BUY"?d.entry+d.risk*1.5:d.entry-d.risk*1.5;
+   d.status="TRADING";d.phase="AUTO ENTRY · "+d.direction+" · SL & TARGET FIXED";demoSave();demoRender();
+  }
+ }
  if(d.status==="TRADING"&&Number.isFinite(d.entry)){
-  const q=data?.indicators?.quote?.[0],hi=(q?.high||[]),lo=(q?.low||[]),ts=data?.timestamp||[];
   let hitStop=false,hitTarget=false;
-  for(let i=0;i<ts.length;i++)if(ts[i]*1000>d.entryStamp*1000&&ts[i]*1000<=stamp*1000&&Number.isFinite(hi[i])&&Number.isFinite(lo[i])){
-   if(d.direction==="BUY"){if(lo[i]<=d.stop)hitStop=true;if(hi[i]>=d.target)hitTarget=true;}
-   else{if(hi[i]>=d.stop)hitStop=true;if(lo[i]<=d.target)hitTarget=true;}
+  for(let i=0;i<ts.length;i++)if(Number.isFinite(ts[i])&&ts[i]*1000>d.entryStamp*1000&&ts[i]*1000<=stamp*1000&&Number.isFinite(h[i])&&Number.isFinite(l[i])){
+   if(d.direction==="BUY"){if(l[i]<=d.stop)hitStop=true;if(h[i]>=d.target)hitTarget=true;}
+   else{if(h[i]>=d.stop)hitStop=true;if(l[i]<=d.target)hitTarget=true;}
   }
   if(hitStop||hitTarget){d.exit=hitStop?d.stop:d.target;d.exitStamp=stamp;d.exitReason=hitStop?"STOP LOSS":"TARGET";d.status="TRADE CLOSED";d.pnlPct=(d.direction==="BUY"?1:-1)*(d.exit-d.entry)/d.entry*100;d.correct=d.pnlPct>0;d.phase="EXIT · "+d.exitReason+" · waiting for 10-min report";demoSave();demoRender();}
  }
  if(elapsed>=10*60000){
-  if(d.status==="TRADING"){d.exit=price;d.exitStamp=stamp;d.exitReason="5-MIN TIME EXIT";}
+  if(d.status==="TRADING"){d.exit=price;d.exitStamp=stamp;d.exitReason="10-MIN TIME EXIT";}
   demoFinish("TIME");return;
  }
- if(d.status==="NO VALID TRADE"&&elapsed>=10*60000){demoFinish("TIME");return;}
  demoSave();demoRender();
 }
 function demoClock(){if(demoSession?.active){if(Date.now()>=demoSession.endMs){demoFinish("TIME");return;}demoRender();}}
