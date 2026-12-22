@@ -228,5 +228,5 @@ document.querySelectorAll(".index-pills button").forEach(b=>b.addEventListener("
 $("marketSearch").addEventListener("input",()=>{const q=$("marketSearch").value.trim().toUpperCase();if(q.includes("SENSEX")||q==="^BSESN")showIndex("^BSESN");else if(q.includes("BANK NIFTY")||q==="^NSEBANK")showIndex("^NSEBANK");else if(q.includes("NIFTY")||q==="^NSEI")showIndex("^NSEI");else if(window.currentConstituents){const f=window.currentConstituents.filter(x=>x.name.toUpperCase().includes(q)||x.ticker.includes(q));$("constituentRows").innerHTML=f.map(x=>x.ok?'<tr data-stock="'+x.ticker+'.NS"><td><b>'+x.name+'</b><div class="small">'+x.ticker+'</div></td><td>'+money(x.p)+'</td><td class="'+(x.ch>=0?"up":"down")+'">'+(x.ch>=0?"+":"")+x.ch.toFixed(2)+'%</td><td>'+(x.ch>=0?"▲ Up":"▼ Down")+'</td></tr>':'<tr><td>'+x.name+'</td><td colspan="3">Quote unavailable</td></tr>').join("");document.querySelectorAll("[data-stock]").forEach(row=>row.addEventListener("click",()=>{const stock=row.dataset.stock;load(stock);$("instrumentDetail").scrollIntoView({behavior:"smooth"})}))}});
 setInterval(()=>refreshTape(),30000);setInterval(()=>showIndex(activeIndex),120000);
 
-load(current);watch();scanOpportunities();
+load(current);watch();scanOpportunities();refreshTape();showIndex(activeIndex);
 </script></body></html>
