@@ -18,7 +18,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
  <div class="chart-head"><div><b>10-MINUTE AUTO PAPER TRADE TEST</b><p class="small">Virtual trades only · no broker orders · First 5 min analyse · next 5 min auto BUY / SELL</p></div><span class="tag warn" id="demoStatus">NOT STARTED</span></div>
  <div class="demo-actions"><button id="demoStart">Start 10-min demo</button><button id="demoStop" class="secondary" disabled>Stop & save</button><span class="small" id="demoTimer">10:00 remaining after start</span></div>
  <div class="demo-stats"><div class="demo-stat"><small>Evaluated predictions</small><b id="demoEvaluated">0</b></div><div class="demo-stat"><small>Direction accuracy</small><b id="demoAccuracy">—</b></div><div class="demo-stat"><small>Virtual net P/L</small><b id="demoPnl">—</b></div><div class="demo-stat"><small>BUY / SELL / NO TRADE</small><b id="demoCounts">0 / 0 / 0</b></div></div>
- <p class="small" id="demoExplain">Start the test while the market feed is available. First 5 min: observe live candles. Next 5 min: automatically enter BUY or SELL, apply fixed SL/Target, and exit at SL, Target, or the 5-min end.</p>
+ <p class="small" id="demoExplain">Start only. First 5 min: multi-timeframe analysis. Next 5 min: wait for the confirmed entry trigger; if it never arrives, no trade. SL/Target are fixed automatically after entry.</p><div class="demo-stats"><div class="demo-stat"><small>Signal confidence · score only</small><b id="demoConfidence">—</b></div><div class="demo-stat"><small>5m / 15m trend</small><b id="demoTimeframes">—</b></div><div class="demo-stat"><small>VWAP / Volume</small><b id="demoFlow">—</b></div><div class="demo-stat"><small>Entry trigger</small><b id="demoTrigger">—</b></div></div>
  <canvas id="demoChart" class="chart" style="height:250px"></canvas><div class="small" id="demoPhase">Waiting to start</div><div class="demo-log"><table class="table"><thead><tr><th>Window</th><th>Signal</th><th>Entry · time</th><th>Stop</th><th>Target</th><th>Exit · time</th><th>P/L</th><th>Result</th></tr></thead><tbody id="demoRows"><tr><td colspan="6" class="small">No demo records yet.</td></tr></tbody></table></div>
  <p class="small">The chart plots observed prices, entry, stop-loss, target and exit. Accuracy is cumulative across completed demo sessions on this browser; one 10-minute run is only one sample.</p>
  </section><section class="section card" id="instrumentDetail"><div class="chart-head"><div><div class="muted">SELECTED INSTRUMENT · CHART & TRADE PLAN</div><strong id="detailTitle">NIFTY 50</strong><div class="small" id="detailMeta">Tap a ranked instrument to open details.</div></div><span class="tag warn" id="detailFreshness">Waiting for data</span></div><canvas class="chart" id="detailChart" style="height:540px"></canvas>
@@ -57,14 +57,20 @@ const instruments={"^NSEI":"NIFTY 50","^NSEBANK":"BANK NIFTY","^BSESN":"SENSEX",
 let current="^NSEI",lastData=null,currentPlan=null,lastLevelAlert="";const $=id=>document.getElementById(id);
 const DATA_PROXY="https://proxy.cors.dev/";
 async function marketChart(symbol,range,interval){
- const upstream="https://query1.finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(symbol)+"?range="+encodeURIComponent(range)+"&interval="+encodeURIComponent(interval);
- const response=await fetch(DATA_PROXY+upstream,{headers:{Accept:"application/json"}});
- if(!response.ok)throw new Error("Market data HTTP "+response.status);
- const json=await response.json();
- if(json.chart&&json.chart.error)throw new Error(json.chart.error.description||"Provider error");
- const result=json.chart&&json.chart.result&&json.chart.result[0];
- if(!result)throw new Error("No market data returned");
- return result;
+ const path="/v8/finance/chart/"+encodeURIComponent(symbol)+"?range="+encodeURIComponent(range)+"&interval="+encodeURIComponent(interval);
+ let lastError;
+ for(const host of ["https://query1.finance.yahoo.com","https://query2.finance.yahoo.com"]){
+  try{
+   const response=await fetch(DATA_PROXY+host+path,{headers:{Accept:"application/json"}});
+   if(!response.ok)throw new Error("Market data HTTP "+response.status);
+   const json=await response.json();
+   if(json.chart&&json.chart.error)throw new Error(json.chart.error.description||"Provider error");
+   const result=json.chart&&json.chart.result&&json.chart.result[0];
+   if(!result)throw new Error("No market data returned");
+   return result;
+  }catch(e){lastError=e;}
+ }
+ throw new Error("Both free quote endpoints unavailable: "+(lastError?.message||"unknown error"));
 }
 function sma(a,n){if(a.length<n)return null;return a.slice(-n).reduce((x,y)=>x+y,0)/n}
 function rsi(a){if(a.length<15)return null;let gains=0,losses=0;for(let i=a.length-14;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)gains+=d;else losses-=d}if(losses===0)return 100;return 100-100/(1+gains/losses)}
@@ -239,7 +245,8 @@ function demoRender(){
  $("demoPnl").textContent=pnl===null?"—":(pnl>=0?"+":"")+pnl.toFixed(3)+"%";
  $("demoPnl").className=pnl===null?"":pnl>=0?"up":"down";
  $("demoCounts").textContent=d.direction==="BUY"?"1 / 0 / 0":d.direction==="SELL"?"0 / 1 / 0":"0 / 0 / 1";
- $("demoRows").innerHTML=d.direction?("<tr><td>0–5 analyse / 5–10 trade</td><td class='"+(d.direction==="BUY"?"up":"down")+"'>"+d.direction+"</td><td>"+(d.entry?money(d.entry)+"<div class='small'>"+new Date(d.entryStamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+"</div>":"Waiting")+"</td><td>"+(d.stop?money(d.stop):"—")+"</td><td>"+(d.target?money(d.target):"—")+"</td><td>"+(d.exit?money(d.exit)+"<div class='small'>"+new Date(d.exitStamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+"</div>":"Pending")+"</td><td>"+(pnl===null?"—":(pnl>=0?"+":"")+pnl.toFixed(3)+"%")+"</td><td>"+(done?(d.correct?"CORRECT":"WRONG")+" · "+(d.exitReason||""):d.phase)+"</td></tr>"):"<tr><td colspan='8' class='small'>No demo records yet.</td></tr>";
+ $("demoConfidence").textContent=Number.isFinite(d.confidence)?d.confidence+"/100":"—";$("demoTimeframes").textContent=d.trend5&&d.trend15?d.trend5+" / "+d.trend15:"—";$("demoFlow").textContent=d.vwapSide&&d.volumeCheck?d.vwapSide+" / "+d.volumeCheck:"—";$("demoTrigger").textContent=Number.isFinite(d.trigger)?money(d.trigger):"Waiting";
+ $("demoRows").innerHTML=d.direction?("<tr><td>0–5 analyse / 5–10 trigger & trade</td><td class='"+(d.direction==="BUY"?"up":"down")+"'>"+d.direction+"</td><td>"+(d.entry?money(d.entry)+"<div class='small'>"+new Date(d.entryStamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+"</div>":"Waiting")+"</td><td>"+(d.stop?money(d.stop):"—")+"</td><td>"+(d.target?money(d.target):"—")+"</td><td>"+(d.exit?money(d.exit)+"<div class='small'>"+new Date(d.exitStamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+"</div>":"Pending")+"</td><td>"+(pnl===null?"—":(pnl>=0?"+":"")+pnl.toFixed(3)+"%")+"</td><td>"+(done?(d.correct?"CORRECT":"WRONG")+" · "+(d.exitReason||""):d.phase)+"</td></tr>"):"<tr><td colspan='8' class='small'>No demo records yet.</td></tr>";
  $("demoStatus").textContent=d.active?"RUNNING":d.completed?"COMPLETED":"NOT STARTED";$("demoStatus").className=d.active?"tag":"tag warn";
  $("demoStart").disabled=!!d.active;$("demoStop").disabled=!d.active;
  if(d.active){const left=Math.max(0,d.endMs-Date.now());$("demoTimer").textContent=Math.floor(left/60000)+":"+String(Math.floor(left%60000/1000)).padStart(2,"0")+" remaining";}else $("demoTimer").textContent=d.completed?"10-minute test complete":"10:00 total";
@@ -264,6 +271,27 @@ function demoDraw(){
  x.strokeStyle="#c0ccda";x.setLineDash([3,4]);x.beginPath();x.moveTo(L+pw*.5,T);x.lineTo(L+pw*.5,T+ph);x.stroke();x.setLineDash([]);
  x.textAlign="center";x.fillStyle="#c0ccda";x.font="10px system-ui";x.fillText("FIRST 5 MIN · ANALYSE",L+pw*.25,H-9);x.fillText("NEXT 5 MIN · AUTO TRADE",L+pw*.75,H-9);x.textAlign="right";x.fillStyle=d.status==="EVALUATED"?(d.correct?"#49d6a0":"#ff7887"):"#f4c36a";x.font="bold 11px system-ui";x.fillText(d.status==="EVALUATED"?"SESSION ACCURACY · "+(d.correct?"100%":"0%"):"CUMULATIVE ACCURACY · "+(demoAccuracy()===null?"—":demoAccuracy().toFixed(1)+"%"),w-R,T+12);
 }
+function ema(values,period){if(values.length<period)return null;let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;const k=2/(period+1);for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
+function demoBuckets(rows,minutes){
+ const groups=new Map();for(const r of rows){const key=Math.floor(r.t/(minutes*60))*(minutes*60);let g=groups.get(key);if(!g){g={t:key,o:r.o,h:r.h,l:r.l,c:r.c,v:r.v||0,n:0};groups.set(key,g);}g.h=Math.max(g.h,r.h);g.l=Math.min(g.l,r.l);g.c=r.c;g.v+=(r.v||0);g.n++;}
+ return [...groups.values()].sort((a,b)=>a.t-b.t).filter(g=>g.n>=minutes);
+}
+function demoSignal(allRows,analysisRows){
+ const b5=demoBuckets(allRows,5),b15=demoBuckets(allRows,15),c5=b5.map(x=>x.c),c15=b15.map(x=>x.c);
+ if(c5.length<20||c15.length<20)return {ok:false,why:"Need sufficient completed 5m and 15m history"};
+ const e5a=ema(c5,9),e5b=ema(c5,20),e15a=ema(c15,9),e15b=ema(c15,20);
+ const trend5=e5a>e5b?"BUY":e5a<e5b?"SELL":"FLAT",trend15=e15a>e15b?"BUY":e15a<e15b?"SELL":"FLAT";
+ const last=allRows.at(-1),recent=allRows.slice(-30),volRows=recent.filter(x=>x.v>0),vwapDen=volRows.reduce((a,x)=>a+x.v,0),vwap=vwapDen?volRows.reduce((a,x)=>a+((x.h+x.l+x.c)/3)*x.v,0)/vwapDen:null;
+ const closes=allRows.map(x=>x.c),rsiNow=rsi(closes),avgVol=volRows.length?volRows.slice(0,-1).reduce((a,x)=>a+x.v,0)/Math.max(1,volRows.length-1):null,volumeCheck=avgVol&&last.v>0?(last.v/avgVol>=1.15?"CONFIRMED":"LOW"):"N/A";
+ const net=analysisRows.at(-1).c-analysisRows[0].o,ups=analysisRows.filter(x=>x.c>x.o).length,downs=analysisRows.filter(x=>x.c<x.o).length;
+ let score=0;if(trend5==="BUY")score+=2;if(trend5==="SELL")score-=2;if(trend15==="BUY")score+=2;if(trend15==="SELL")score-=2;
+ if(net>0&&ups>downs)score++;if(net<0&&downs>ups)score--;
+ const vwapSide=vwap===null?"N/A":last.c>=vwap?"ABOVE":"BELOW";if(vwap!==null){if(last.c>vwap)score++;else score--;}
+ if(rsiNow!==null){if(rsiNow>=52&&rsiNow<=68)score++;else if(rsiNow<=48&&rsiNow>=32)score--;}
+ if(volumeCheck==="CONFIRMED"&&Math.sign(net)===Math.sign(score))score+=Math.sign(score);
+ const aligned=trend5===trend15&&trend5!=="FLAT",confidence=Math.min(100,Math.round(Math.abs(score)/7*100));
+ return {ok:aligned&&Math.abs(score)>=4,why:!aligned?"5m and 15m trends do not agree":Math.abs(score)<4?"Signal strength is too weak":"",direction:score>0?"BUY":"SELL",score,confidence,trend5,trend15,vwapSide,volumeCheck,vwap,rsi:rsiNow};
+}
 function demoStart(){
  const start=Date.now();demoSession={active:true,completed:false,symbol:current||"^NSEI",startMs:start,endMs:start+10*60000,analysisEndMs:start+5*60000,phase:"ANALYSING · FIRST 5 MIN",points:[],entry:null,stop:null,target:null,exit:null,direction:null,status:"ANALYSING",lastStamp:null};demoSave();demoRender();
 }
@@ -272,46 +300,42 @@ function demoFinish(reason){
  d.active=false;d.completed=reason==="TIME";d.finishReason=reason;
  if(d.direction&&Number.isFinite(d.entry)&&Number.isFinite(d.exit)){
   d.pnlPct=(d.direction==="BUY"?1:-1)*(d.exit-d.entry)/d.entry*100;d.correct=d.pnlPct>0;d.status="EVALUATED";
-  demoHistory.push({symbol:d.symbol,direction:d.direction,correct:d.correct,pnlPct:d.pnlPct,entry:d.entry,exit:d.exit,trigger:d.trigger,stop:d.stop,target:d.target,entryStamp:d.entryStamp,exitStamp:d.exitStamp,exitReason:d.exitReason,finishedAt:Date.now()});
- }else{d.status=d.direction?"ENTRY NOT TRIGGERED":"NO VALID TRADE";d.correct=null;}
+  demoHistory.push({symbol:d.symbol,direction:d.direction,correct:d.correct,pnlPct:d.pnlPct,entry:d.entry,exit:d.exit,trigger:d.trigger,stop:d.stop,target:d.target,entryStamp:d.entryStamp,exitStamp:d.exitStamp,exitReason:d.exitReason,confidence:d.confidence,finishedAt:Date.now()});
+ }else{d.status=d.direction?"ENTRY NOT TRIGGERED":"NO TRADE · FILTERED";d.correct=null;}
  d.phase=d.completed?"COMPLETED · 10 MIN":"STOPPED BY USER";demoSave();demoRender();
 }
 function demoObserve({symbol,price,stamp,ageMinutes,data}){
  const d=demoSession;if(!d||!d.active||symbol!==d.symbol||ageMinutes>2||!Number.isFinite(price)||!Number.isFinite(stamp))return;
  if(d.lastStamp!==stamp){d.lastStamp=stamp;d.points.push({t:stamp*1000,p:price});if(d.points.length>180)d.points.shift();}
- const elapsed=Date.now()-d.startMs,q=data?.indicators?.quote?.[0],o=q?.open||[],h=q?.high||[],l=q?.low||[],c=q?.close||[],ts=data?.timestamp||[];
+ const elapsed=Date.now()-d.startMs,q=data?.indicators?.quote?.[0],o=q?.open||[],h=q?.high||[],l=q?.low||[],c=q?.close||[],vol=q?.volume||[],ts=data?.timestamp||[],allRows=[];
+ for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite)&&c[i]>0)allRows.push({o:o[i],h:h[i],l:l[i],c:c[i],v:Number.isFinite(vol[i])?vol[i]:0,t:ts[i]});
  if(elapsed>=5*60000&&!d.direction&&d.status==="ANALYSING"){
-  const bars=[];for(let i=0;i<c.length;i++)if([o[i],h[i],l[i],c[i],ts[i]].every(Number.isFinite)&&ts[i]*1000>=d.startMs&&ts[i]*1000<d.analysisEndMs)bars.push({o:o[i],h:h[i],l:l[i],c:c[i],t:ts[i]});
+  const bars=allRows.filter(z=>z.t*1000>=d.startMs&&z.t*1000<d.analysisEndMs);
   if(bars.length>=3){
-   const first=bars[0],last=bars[bars.length-1],up=bars.filter(z=>z.c>z.o).length,down=bars.filter(z=>z.c<z.o).length,net=last.c-first.o;
-   d.direction=net>0&&up>=down?"BUY":net<0&&down>=up?"SELL":net>=0?"BUY":"SELL";
-   const ranges=bars.map(z=>z.h-z.l).filter(v=>v>0),avg=ranges.length?ranges.reduce((x,y)=>x+y,0)/ranges.length:price*.0005;
-   d.risk=Math.max(avg,price*.0002);d.trigger=d.direction==="BUY"?Math.max(...bars.map(z=>z.h))+price*.00005:Math.min(...bars.map(z=>z.l))-price*.00005;
-   d.analysisPrice=price;d.status="WAITING FOR ENTRY";d.phase="SIGNAL "+d.direction+" · WAITING FOR TRIGGER";demoSave();
-  }else{d.status="NO VALID TRADE";d.phase="Not enough valid 1-minute candles";demoSave();}
+   const signal=demoSignal(allRows,bars);d.confidence=signal.confidence;d.trend5=signal.trend5;d.trend15=signal.trend15;d.vwapSide=signal.vwapSide;d.volumeCheck=signal.volumeCheck;d.analysisScore=signal.score;
+   if(!signal.ok){d.status="NO TRADE";d.phase="NO TRADE · "+signal.why;demoSave();demoRender();}
+   else{
+    d.direction=signal.direction;const ranges=bars.map(z=>z.h-z.l).filter(v=>v>0),avg=ranges.length?ranges.reduce((x,y)=>x+y,0)/ranges.length:price*.0005;
+    d.risk=Math.max(avg,price*.0002);d.trigger=d.direction==="BUY"?Math.max(...bars.map(z=>z.h))+price*.00005:Math.min(...bars.map(z=>z.l))-price*.00005;
+    d.analysisPrice=price;d.status="WAITING FOR ENTRY";d.phase="SIGNAL "+d.direction+" · WAITING FOR TRIGGER";demoSave();demoRender();
+   }
+  }else{d.status="NO TRADE";d.phase="NO TRADE · insufficient 1m candles";demoSave();}
  }
  if(d.status==="WAITING FOR ENTRY"&&d.direction){
   let triggered=false,triggerStamp=stamp;
   for(let i=0;i<ts.length;i++)if(Number.isFinite(ts[i])&&ts[i]*1000>=d.analysisEndMs&&ts[i]*1000<=stamp*1000&&Number.isFinite(h[i])&&Number.isFinite(l[i])){
    if((d.direction==="BUY"&&h[i]>=d.trigger)||(d.direction==="SELL"&&l[i]<=d.trigger)){triggered=true;triggerStamp=ts[i];break;}
   }
-  if(triggered){
-   d.entry=d.trigger;d.entryStamp=triggerStamp;d.stop=d.direction==="BUY"?d.entry-d.risk:d.entry+d.risk;d.target=d.direction==="BUY"?d.entry+d.risk*1.5:d.entry-d.risk*1.5;
-   d.status="TRADING";d.phase="AUTO ENTRY · "+d.direction+" · SL & TARGET FIXED";demoSave();demoRender();
-  }
+  if(triggered){d.entry=d.trigger;d.entryStamp=triggerStamp;d.stop=d.direction==="BUY"?d.entry-d.risk:d.entry+d.risk;d.target=d.direction==="BUY"?d.entry+d.risk*1.5:d.entry-d.risk*1.5;d.status="TRADING";d.phase="AUTO ENTRY · "+d.direction+" · SL & TARGET FIXED";demoSave();demoRender();}
  }
  if(d.status==="TRADING"&&Number.isFinite(d.entry)){
   let hitStop=false,hitTarget=false;
   for(let i=0;i<ts.length;i++)if(Number.isFinite(ts[i])&&ts[i]*1000>d.entryStamp*1000&&ts[i]*1000<=stamp*1000&&Number.isFinite(h[i])&&Number.isFinite(l[i])){
-   if(d.direction==="BUY"){if(l[i]<=d.stop)hitStop=true;if(h[i]>=d.target)hitTarget=true;}
-   else{if(h[i]>=d.stop)hitStop=true;if(l[i]<=d.target)hitTarget=true;}
+   if(d.direction==="BUY"){if(l[i]<=d.stop)hitStop=true;if(h[i]>=d.target)hitTarget=true;}else{if(h[i]>=d.stop)hitStop=true;if(l[i]<=d.target)hitTarget=true;}
   }
   if(hitStop||hitTarget){d.exit=hitStop?d.stop:d.target;d.exitStamp=stamp;d.exitReason=hitStop?"STOP LOSS":"TARGET";d.status="TRADE CLOSED";d.pnlPct=(d.direction==="BUY"?1:-1)*(d.exit-d.entry)/d.entry*100;d.correct=d.pnlPct>0;d.phase="EXIT · "+d.exitReason+" · waiting for 10-min report";demoSave();demoRender();}
  }
- if(elapsed>=10*60000){
-  if(d.status==="TRADING"){d.exit=price;d.exitStamp=stamp;d.exitReason="10-MIN TIME EXIT";}
-  demoFinish("TIME");return;
- }
+ if(elapsed>=10*60000){if(d.status==="TRADING"){d.exit=price;d.exitStamp=stamp;d.exitReason="10-MIN TIME EXIT";}demoFinish("TIME");return;}
  demoSave();demoRender();
 }
 function demoClock(){if(demoSession?.active){if(Date.now()>=demoSession.endMs){demoFinish("TIME");return;}demoRender();}}
