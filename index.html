@@ -368,11 +368,22 @@ async function refreshLiveQuote(symbol){
  const q=d.indicators.quote[0],cl=q.close||[],ts=d.timestamp||[];
  let index=-1;for(let i=cl.length-1;i>=0;i--){if(Number.isFinite(cl[i])&&Number.isFinite(ts[i])){index=i;break;}}
  if(index<0)throw Error("No timestamped intraday quote");
- const latest=cl[index],stamp=ts[index],meta=d.meta||{},ageMinutes=Math.max(0,(Date.now()/1000-stamp)/60);
+ const meta=d.meta||{},nowSec=Date.now()/1000,currentMinute=Math.floor(nowSec/60)*60;
+ let latest=cl[index],stamp=ts[index],forming=false;
+ // Only mark a candle as forming when the provider timestamp belongs to the current minute.
+ // Overlay the provider's current quote; never manufacture a new minute candle from an old bar.
+ const livePrice=Number(meta.regularMarketPrice);
+ if(stamp>=currentMinute&&stamp<currentMinute+60&&Number.isFinite(livePrice)&&livePrice>0){
+  const hi=q.high||[],lo=q.low||[];
+  hi[index]=Math.max(Number.isFinite(hi[index])?hi[index]:livePrice,livePrice);
+  lo[index]=Math.min(Number.isFinite(lo[index])?lo[index]:livePrice,livePrice);
+  cl[index]=livePrice;latest=livePrice;forming=true;
+ }
+ const ageMinutes=Math.max(0,(nowSec-stamp)/60);
  const previous=Number.isFinite(meta.chartPreviousClose)?meta.chartPreviousClose:(Number.isFinite(meta.previousClose)?meta.previousClose:null);
  const pct=previous?((latest-previous)/previous)*100:null;
  $("price").textContent=(meta.currency?meta.currency+" ":"")+money(latest);
- $("asof").textContent="Latest available 1-minute bar: "+new Date(stamp*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST · "+(ageMinutes<2?"under 2 min old":Math.round(ageMinutes)+" min old");
+ $("asof").textContent=(forming?"FORMING 1-MINUTE CANDLE · LIVE QUOTE: ":"Latest available 1-minute bar: ")+new Date(stamp*1000).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})+" IST · "+(ageMinutes<2?"under 2 min old":Math.round(ageMinutes)+" min old");
  if(pct!==null){$("change").textContent=(pct>=0?"+":"")+pct.toFixed(2)+"%";$("change").className=pct>=0?"up":"down";}
  drawLiveIntraday(d);
  updateFiveMinuteForecast(d,stamp,ageMinutes);
@@ -381,7 +392,7 @@ async function refreshLiveQuote(symbol){
  const crossed=latest>=levels.be?"BUY breakout level reached":latest<=levels.se?"SELL breakdown level reached":"";
  if(crossed&&crossed!==lastLevelAlert){lastLevelAlert=crossed;$("detailFreshness").textContent="ALERT · "+crossed;$("detailFreshness").className="tag warn";}else if(!crossed){lastLevelAlert="";$("detailFreshness").textContent="Live 1-minute candle update";$("detailFreshness").className="tag";}
  const stale=ageMinutes>2;
- $("connection").textContent=stale?(!indianSessionState()?"MARKET CLOSED · LAST BAR · ":"STALE INTRADAY BAR · ")+Math.round(ageMinutes)+" MIN OLD":"LATEST 1-MIN BAR · "+new Date(stamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"});
+ $("connection").textContent=stale?(!indianSessionState()?"MARKET CLOSED · LAST BAR · ":"STALE INTRADAY BAR · ")+Math.round(ageMinutes)+" MIN OLD":(forming?"FORMING 1-MIN CANDLE · ":"LATEST 1-MIN BAR · ")+new Date(stamp*1000).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"});
  $("connection").style.borderColor=stale?"#8b6330":"";
  $("connection").style.color=stale?"#f4bd62":"";
  $("dataTag").textContent=stale?"Stale quote · not live":"Latest 1-minute bar · freshness checked";$("dataTag").className=stale?"tag warn":"tag";
@@ -389,7 +400,7 @@ async function refreshLiveQuote(symbol){
 }
 async function load(symbol){current=symbol;$("connection").textContent="FETCHING MARKET DATA";$("dataTag").textContent="Loading";$("error").textContent="";$("price").textContent="—";$("bias").textContent="—";document.querySelectorAll(".tabs button").forEach(b=>{b.classList.toggle("active",b.dataset.symbol===symbol);b.classList.toggle("secondary",b.dataset.symbol!==symbol)});try{const result=await marketChart(symbol,$("range").value,"1d");if(!result.indicators||!result.indicators.quote||!result.indicators.quote[0].close)throw new Error("No price history returned for this symbol.");analyse(result,symbol);$("connection").textContent="YAHOO CHART · PROXY CONNECTED";$("chartCaption").textContent="Daily historical bars · latest available session "+new Date(result.timestamp.at(-1)*1000).toLocaleString()+" · intraday quote refreshed separately.";refreshLiveQuote(symbol).catch(e=>{$("connection").textContent="INTRADAY QUOTE UNAVAILABLE";$("dataTag").textContent="Daily history only";$("dataTag").className="tag warn";$("asof").textContent="Intraday quote unavailable: "+e.message;});}catch(e){$("connection").textContent="DATA SOURCE UNAVAILABLE";$("dataTag").textContent="No data";$("dataTag").className="tag warn";$("error").textContent="Could not load "+symbol+": "+e.message+". Try again later or verify the symbol. No demo price has been substituted."; $("explain").textContent="Analysis is paused until valid market data is available.";}}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>load(b.dataset.symbol)));$("analyse").addEventListener("click",()=>load($("symbolInput").value.trim().toUpperCase()));$("symbolInput").addEventListener("keydown",e=>{if(e.key==="Enter")load($("symbolInput").value.trim().toUpperCase())});$("range").addEventListener("change",()=>load(current));
-setInterval(()=>{if(current)refreshLiveQuote(current).catch(e=>{$("connection").textContent="QUOTE REFRESH FAILED";$("dataTag").textContent="Last quote retained";$("dataTag").className="tag warn";$("asof").textContent="Refresh failed: "+e.message+" · showing last successfully loaded quote.";});},20000);
+setInterval(()=>{if(current)refreshLiveQuote(current).catch(e=>{$("connection").textContent="QUOTE REFRESH FAILED";$("dataTag").textContent="Last quote retained";$("dataTag").className="tag warn";$("asof").textContent="Refresh failed: "+e.message+" · showing last successfully loaded quote.";});},10000);
 setInterval(()=>{watch().catch(()=>{});},60000);
 setInterval(()=>{scanOpportunities().catch(()=>{});},15*60000);
 async function watch(){const list=["^NSEI","^NSEBANK","^BSESN"];const rows=await Promise.all(list.map(async s=>{try{const d=await marketChart(s,"5d","1d"),c=d.indicators.quote[0].close.filter(v=>v!==null),p=c.at(-1),prev=c.at(-2),ch=prev?(p-prev)/prev*100:0;return "<tr><td><b>"+instruments[s]+"</b><div class='small'>"+s+"</div></td><td>"+(d.meta.currency||"")+" "+money(p)+"</td><td class='"+(ch>=0?"up":"down")+"'>"+(ch>=0?"+":"")+ch.toFixed(2)+"%</td><td>Click Analyse for full indicators</td><td><button data-pick='"+s+"'>Open</button></td></tr>"}catch(e){return "<tr><td><b>"+instruments[s]+"</b></td><td colspan='4' class='small'>Data temporarily unavailable</td></tr>"}}));$("watchlist").innerHTML=rows.join("");document.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",()=>load(b.dataset.pick)))}
