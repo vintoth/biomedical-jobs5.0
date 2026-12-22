@@ -20,7 +20,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;fl
 <section class="section demo-panel" id="demoTrading">
  <div class="chart-head"><div><b>10-MINUTE AUTO PAPER TRADE TEST</b><p class="small">Virtual trades only · no broker orders · First 5 min analyse · next 5 min auto BUY / SELL</p></div><span class="tag warn" id="demoStatus">NOT STARTED</span></div>
  <div class="demo-actions"><button id="demoStart">Start 10-min demo</button><button id="demoStop" class="secondary" disabled>Stop & save</button><span class="small" id="demoTimer">10:00 remaining after start</span></div>
- <div class="demo-stats"><div class="demo-stat"><small>Completed paper trades</small><b id="demoEvaluated">0</b></div><div class="demo-stat"><small>Paper-trade win rate</small><b id="demoAccuracy">—</b></div><div class="demo-stat"><small>Virtual net P/L</small><b id="demoPnl">—</b></div><div class="demo-stat"><small>BUY / SELL / NO TRADE</small><b id="demoCounts">0 / 0 / 0</b></div></div>
+ <div class="demo-stats"><div class="demo-stat"><small>Completed paper trades</small><b id="demoEvaluated">0</b></div><div class="demo-stat"><small>Paper-trade win rate</small><b id="demoAccuracy">—</b></div><div class="demo-stat"><small>Virtual net P/L</small><b id="demoPnl">—</b></div><div class="demo-stat"><small>BUY / SELL / NO TRADE</small><b id="demoCounts">0 / 0 / 0</b></div></div><div class="demo-stats"><div class="demo-stat"><small>Virtual capital</small><b>₹1,00,000</b></div><div class="demo-stat"><small>Max risk / trade (1%)</small><b>₹1,000</b></div><div class="demo-stat"><small>Planned quantity</small><b id="demoQty">—</b></div><div class="demo-stat"><small>Planned rupee risk</small><b id="demoRiskCash">—</b></div></div>
  <p class="small" id="demoExplain">Start only. First 5 min: multi-timeframe analysis. Next 5 min: wait for the confirmed entry trigger; if it never arrives, no trade. Entry trigger, stop-loss and target are calculated once after the first 5 minutes, then frozen. Entry occurs only when the fixed trigger is touched.</p><div class="demo-stats"><div class="demo-stat"><small>Signal confidence · score only</small><b id="demoConfidence">—</b></div><div class="demo-stat"><small>5m / 15m trend</small><b id="demoTimeframes">—</b></div><div class="demo-stat"><small>VWAP / Volume</small><b id="demoFlow">—</b></div><div class="demo-stat"><small>Fixed entry trigger</small><b id="demoTrigger">—</b></div><div class="demo-stat"><small>Planned entry</small><b id="demoPlannedEntry">—</b></div><div class="demo-stat"><small>Fixed stop loss</small><b id="demoPlannedStop">—</b></div><div class="demo-stat"><small>Fixed target</small><b id="demoPlannedTarget">—</b></div></div>
  <canvas id="demoChart" class="chart" style="height:250px"></canvas><div class="small" id="demoPhase">Waiting to start</div><div class="demo-log"><table class="table"><thead><tr><th>Window</th><th>Signal</th><th>Entry · time</th><th>Stop</th><th>Target</th><th>Exit · time</th><th>P/L</th><th>Result</th></tr></thead><tbody id="demoRows"><tr><td colspan="6" class="small">No demo records yet.</td></tr></tbody></table></div>
  <p class="small">The chart plots observed prices, entry, stop-loss, target and exit. Accuracy is cumulative across completed demo sessions on this browser; one 10-minute run is only one sample.</p>
@@ -228,8 +228,9 @@ function demoRender(){
  const d=demoSession;if(!d)return;
  const done=d.status==="EVALUATED",acc=demoAccuracy(),pnl=done&&Number.isFinite(d.pnlPct)?d.pnlPct:null;
  $("demoEvaluated").textContent=demoHistory.length;
+ $("demoQty").textContent=Number.isFinite(d.quantity)&&d.quantity>0?d.quantity.toLocaleString("en-IN")+" units":"—";$("demoRiskCash").textContent=Number.isFinite(d.plannedRiskCash)&&d.plannedRiskCash>0?money(d.plannedRiskCash):"—";
  $("demoAccuracy").textContent=acc===null?"—":acc.toFixed(1)+"%";
- $("demoPnl").textContent=pnl===null?"—":(pnl>=0?"+":"")+pnl.toFixed(3)+"%";
+ const cashPnl=done&&Number.isFinite(d.pnlCash)?d.pnlCash:null;$("demoPnl").textContent=cashPnl===null?"—":(cashPnl>=0?"+":"")+money(Math.abs(cashPnl));
  $("demoPnl").className=pnl===null?"":pnl>=0?"up":"down";
  $("demoCounts").textContent=d.direction==="BUY"?"1 / 0 / 0":d.direction==="SELL"?"0 / 1 / 0":"0 / 0 / 1";
  $("demoConfidence").textContent=Number.isFinite(d.confidence)?d.confidence+"/100":"—";$("demoTimeframes").textContent=d.trend5&&d.trend15?d.trend5+" / "+d.trend15:"—";$("demoFlow").textContent=d.vwapSide&&d.volumeCheck?d.vwapSide+" / "+d.volumeCheck+(Number.isFinite(d.macdValue)?" / MACD "+(d.macdValue>0?"↑":"↓"):""):"—";$("demoTrigger").textContent=Number.isFinite(d.trigger)?money(d.trigger):"Waiting";$("demoPlannedEntry").textContent=Number.isFinite(d.trigger)?money(d.trigger):"—";$("demoPlannedStop").textContent=Number.isFinite(d.stop)?money(d.stop):"—";$("demoPlannedTarget").textContent=Number.isFinite(d.target)?money(d.target):"—";
@@ -301,7 +302,7 @@ function demoFinish(reason){
  d.active=false;d.completed=reason==="TIME";d.finishReason=reason;
  if(d.direction&&Number.isFinite(d.entry)&&Number.isFinite(d.exit)){
   d.pnlPct=(d.direction==="BUY"?1:-1)*(d.exit-d.entry)/d.entry*100;d.correct=d.pnlPct>0;d.status="EVALUATED";
-  demoHistory.push({symbol:d.symbol,direction:d.direction,correct:d.correct,pnlPct:d.pnlPct,entry:d.entry,exit:d.exit,trigger:d.trigger,stop:d.stop,target:d.target,entryStamp:d.entryStamp,exitStamp:d.exitStamp,exitReason:d.exitReason,confidence:d.confidence,finishedAt:Date.now()});
+  d.pnlCash=d.pnlPct/100*d.entry*d.quantity;demoHistory.push({symbol:d.symbol,direction:d.direction,correct:d.correct,pnlPct:d.pnlPct,pnlCash:d.pnlCash,quantity:d.quantity,plannedRiskCash:d.plannedRiskCash,entry:d.entry,exit:d.exit,trigger:d.trigger,stop:d.stop,target:d.target,entryStamp:d.entryStamp,exitStamp:d.exitStamp,exitReason:d.exitReason,confidence:d.confidence,finishedAt:Date.now()});
  }else{d.status=d.direction?"ENTRY NOT TRIGGERED":"NO TRADE · FILTERED";d.correct=null;}
  d.phase=d.completed?"COMPLETED · 10 MIN":"STOPPED BY USER";demoSave();demoRender();
 }
@@ -318,7 +319,7 @@ function demoObserve({symbol,price,stamp,ageMinutes,data}){
    else{
     d.direction=signal.direction;const ranges=bars.map(z=>z.h-z.l).filter(v=>v>0),avg=ranges.length?ranges.reduce((x,y)=>x+y,0)/ranges.length:price*.0005;
     d.risk=Math.max(avg,price*.0002);d.trigger=d.direction==="BUY"?Math.max(...bars.map(z=>z.h))+price*.00005:Math.min(...bars.map(z=>z.l))-price*.00005;
-    d.analysisPrice=price;d.stop=d.direction==="BUY"?d.trigger-d.risk:d.trigger+d.risk;d.target=d.direction==="BUY"?d.trigger+d.risk*1.5:d.trigger-d.risk*1.5;d.status="WAITING FOR ENTRY";d.phase="SIGNAL "+d.direction+" · WAITING FOR TRIGGER";demoSave();demoRender();
+    d.analysisPrice=price;d.stop=d.direction==="BUY"?d.trigger-d.risk:d.trigger+d.risk;d.target=d.direction==="BUY"?d.trigger+d.risk*1.5:d.trigger-d.risk*1.5;const riskPerUnit=Math.abs(d.trigger-d.stop);d.quantity=riskPerUnit>0?Math.max(0,Math.min(Math.floor(1000/riskPerUnit),Math.floor(100000/d.trigger))):0;d.plannedRiskCash=d.quantity*riskPerUnit;d.status=d.quantity>0?"WAITING FOR ENTRY":"NO TRADE";if(d.quantity===0)d.phase="NO TRADE · risk sizing produced zero units";d.phase="SIGNAL "+d.direction+" · WAITING FOR TRIGGER";demoSave();demoRender();
    }
   }else{d.status="NO TRADE";d.phase="NO TRADE · insufficient 1m candles";demoSave();}
  }
