@@ -193,10 +193,10 @@ async function scanOpportunities(){
  document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>{load(b.dataset.open);$("instrumentDetail").scrollIntoView({behavior:"smooth"});}));
 
  $("opportunities").innerHTML=ranked.slice(0,20).map((r,i)=>
-  "<tr><td>#"+(i+1)+"</td><td><b>"+r.name+"</b><div class='small'>"+r.symbol+"</div></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>"+money(r.last)+"</td><td>"+r.session+"</td><td>"+r.volumeText+"</td></tr>"
+  "<tr data-stock-row='"+r.symbol+"' style='cursor:pointer'><td>#"+(i+1)+"</td><td><b>"+r.name+"</b><div class='small'>"+r.symbol+"</div></td><td>"+r.score+"/100</td><td class='"+(r.direction==="Bullish"?"up":r.direction==="Bearish"?"down":"")+"'>"+r.direction+"</td><td>"+r.risk+"</td><td>"+money(r.last)+"</td><td>"+r.session+"</td><td>"+r.volumeText+"</td></tr>"
  ).join("")+(failed.length?"<tr><td colspan='8' class='small'>"+failed.length+" symbols not ranked: "+failed.slice(0,8).map(x=>x.name+" ("+x.reason+")").join("; ")+(failed.length>8?" …":"")+". No prices were estimated.</td></tr>":"");
  const head=document.querySelector("#opportunities")?.closest("table")?.querySelector("thead");
- if(head)head.innerHTML="<tr><th>Rank</th><th>Instrument</th><th>Setup strength</th><th>Direction</th><th>Risk</th><th>Last close</th><th>Session</th><th>Volume context</th></tr>";
+ if(head)head.innerHTML="<tr><th>Rank</th><th>Instrument</th><th>Setup strength</th><th>Direction</th><th>Risk</th><th>Last close</th><th>Session</th><th>Volume context</th></tr>";document.querySelectorAll("[data-stock-row]").forEach(row=>row.addEventListener("click",()=>{load(row.dataset.stockRow);$("instrumentDetail").scrollIntoView({behavior:"smooth"});}));
  if(statusNote)statusNote.textContent="Scan complete: "+ranked.length+"/"+symbols.length+" instruments returned enough valid daily data. Showing top "+Math.min(20,ranked.length)+". Strength is a directional technical-alignment score, not win probability. Inputs: SMA 20/50, RSI 14, 5-session and 20-session momentum. Volume compares the latest bar with up to 20 preceding valid bars. Latest close date is provider-supplied; failed symbols are excluded, never estimated.";
 }
 
